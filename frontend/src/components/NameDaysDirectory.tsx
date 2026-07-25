@@ -28,7 +28,7 @@ const MONTHS = [
 ]
 
 export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps) {
-  const { t } = useLanguage()
+  const { t, locale } = useLanguage()
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState<'all' | 'today' | 'matched'>('all')
   const [selectedMonth, setSelectedMonth] = useState<string>('all')
@@ -37,7 +37,7 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
 
   const itemsPerPage = 12
 
-  // Get current month-day string (e.g. "07-24")
+  // Get current month-day string (e.g. "07-25")
   const todayStr = useMemo(() => {
     const today = new Date()
     const mm = String(today.getMonth() + 1).padStart(2, '0')
@@ -113,6 +113,33 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
       const recName = r.name.toLowerCase().trim()
       return recName === ndName || recName.includes(ndName) || ndName.includes(recName)
     })
+  }
+
+  // Locale Helpers for Displaying Names & Descriptions
+  const getDisplayName = (nd: NameDayEntry) => {
+    if (locale === 'el') {
+      return nd.greekName.split('/')[0].trim() || nd.greekName
+    }
+    return nd.name
+  }
+
+  const getDisplaySubName = (nd: NameDayEntry) => {
+    if (locale === 'el') {
+      return nd.name
+    }
+    return nd.greekName
+  }
+
+  const getDisplayDescription = (desc: string) => {
+    if (locale === 'el') {
+      const match = desc.match(/\(([^)]+)\)/)
+      if (match && match[1]) {
+        return match[1]
+      }
+    } else {
+      return desc.replace(/\s*\([^)]+\)/, '')
+    }
+    return desc
   }
 
   return (
@@ -267,7 +294,7 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-gray-900 dark:text-white text-base leading-tight">
-                      {nd.name}
+                      {getDisplayName(nd)}
                     </span>
                     <div className="flex flex-col items-end gap-1">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -284,11 +311,11 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
                   </div>
 
                   <p className="text-xs text-gray-400 italic leading-snug">
-                    {nd.greekName}
+                    {getDisplaySubName(nd)}
                   </p>
 
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2">
-                    {nd.description}
+                    {getDisplayDescription(nd.description)}
                   </p>
                 </div>
 
