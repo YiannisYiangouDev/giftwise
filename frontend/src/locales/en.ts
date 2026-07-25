@@ -128,6 +128,10 @@ export const en = {
   nd_to: 'to',
   nd_of: 'of',
   nd_entries: 'entries',
+  nd_calendar_filter: 'Calendar',
+  nd_calendar_all: 'All Calendars',
+  nd_calendar_greek: 'Greek (Εορτολόγιο)',
+  nd_calendar_intl: 'International',
 }
 
 export type TranslationKeys = keyof typeof en

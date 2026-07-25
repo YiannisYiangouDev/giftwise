@@ -130,4 +130,8 @@ export const el: Record<TranslationKeys, string> = {
   nd_to: 'έως',
   nd_of: 'από',
   nd_entries: 'εγγραφές',
+  nd_calendar_filter: 'Ημερολόγιο',
+  nd_calendar_all: 'Όλα τα Ημερολόγια',
+  nd_calendar_greek: 'Ελληνικό (Εορτολόγιο)',
+  nd_calendar_intl: 'Διεθνές',
 }

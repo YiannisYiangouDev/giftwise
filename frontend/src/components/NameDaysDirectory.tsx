@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { Search, Calendar, UserPlus, Sparkles, Filter, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, Calendar, UserPlus, Sparkles, Filter, ChevronLeft, ChevronRight, Globe } from 'lucide-react'
 import { GREEK_NAMEDAYS, NameDayEntry } from '@/lib/namedays'
 import type { RecipientRow } from '@/types/rows'
 import { useLanguage } from '@/context/LanguageContext'
@@ -32,11 +32,12 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState<'all' | 'today' | 'matched'>('all')
   const [selectedMonth, setSelectedMonth] = useState<string>('all')
+  const [selectedCalendar, setSelectedCalendar] = useState<'all' | 'greek' | 'intl'>('all')
   const [currentPage, setCurrentPage] = useState(1)
 
   const itemsPerPage = 12
 
-  // Get current month-day string (e.g. "07-23")
+  // Get current month-day string (e.g. "07-24")
   const todayStr = useMemo(() => {
     const today = new Date()
     const mm = String(today.getMonth() + 1).padStart(2, '0')
@@ -64,7 +65,11 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
         if (ndMonth !== selectedMonth) return false
       }
 
-      // 3. Tab Filter Match
+      // 3. Calendar Source Match
+      if (selectedCalendar === 'greek' && nd.isGreek === false) return false
+      if (selectedCalendar === 'intl' && nd.isInternational === false) return false
+
+      // 4. Tab Filter Match
       if (activeTab === 'today') {
         return nd.date === todayStr
       }
@@ -80,12 +85,12 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
 
       return true
     })
-  }, [searchQuery, activeTab, selectedMonth, todayStr, recipients])
+  }, [searchQuery, activeTab, selectedMonth, selectedCalendar, todayStr, recipients])
 
   // Reset page when filters change
   useMemo(() => {
     setCurrentPage(1)
-  }, [searchQuery, activeTab, selectedMonth])
+  }, [searchQuery, activeTab, selectedMonth, selectedCalendar])
 
   // Paginated namedays
   const paginatedNameDays = useMemo(() => {
@@ -134,52 +139,92 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
         </div>
       </div>
 
-      {/* Tabs & Month Filters */}
+      {/* Tabs & Filters bar */}
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-2">
-          {/* Tab Buttons */}
-          <div className="flex gap-1 bg-gray-50 dark:bg-gray-900/60 p-1 rounded-xl border border-gray-100 dark:border-gray-800">
-            <button
-              onClick={() => setActiveTab('all')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                activeTab === 'all'
-                  ? 'bg-white dark:bg-gray-800 text-brand-500 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              {t('nd_tab_all')}
-            </button>
-            <button
-              onClick={() => setActiveTab('today')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                activeTab === 'today'
-                  ? 'bg-white dark:bg-gray-800 text-brand-500 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              <Calendar size={13} />
-              {t('nd_tab_today')}
-            </button>
-            <button
-              onClick={() => setActiveTab('matched')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                activeTab === 'matched'
-                  ? 'bg-white dark:bg-gray-800 text-brand-500 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              {t('nd_tab_matched')} ({recipients.filter(r => {
-                const recName = r.name.toLowerCase().trim()
-                return GREEK_NAMEDAYS.some(nd => {
-                  const ndName = nd.name.toLowerCase().trim()
-                  return recName === ndName || recName.includes(ndName) || ndName.includes(recName)
-                })
-              }).length})
-            </button>
+        <div className="flex flex-col gap-3 border-b border-gray-100 dark:border-gray-800 pb-3">
+          
+          {/* Row 1: Tab Buttons & Calendar Filter */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Tab Buttons */}
+            <div className="flex flex-wrap gap-1 bg-gray-50 dark:bg-gray-900/60 p-1 rounded-xl border border-gray-100 dark:border-gray-800 max-w-max">
+              <button
+                onClick={() => setActiveTab('all')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  activeTab === 'all'
+                    ? 'bg-white dark:bg-gray-800 text-brand-500 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'
+                }`}
+              >
+                {t('nd_tab_all')}
+              </button>
+              <button
+                onClick={() => setActiveTab('today')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'today'
+                    ? 'bg-white dark:bg-gray-800 text-brand-500 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'
+                }`}
+              >
+                <Calendar size={13} />
+                {t('nd_tab_today')}
+              </button>
+              <button
+                onClick={() => setActiveTab('matched')}
+                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'matched'
+                    ? 'bg-white dark:bg-gray-800 text-brand-500 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-200'
+                }`}
+              >
+                {t('nd_tab_matched')} ({recipients.filter(r => {
+                  const recName = r.name.toLowerCase().trim()
+                  return GREEK_NAMEDAYS.some(nd => {
+                    const ndName = nd.name.toLowerCase().trim()
+                    return recName === ndName || recName.includes(ndName) || ndName.includes(recName)
+                  })
+                }).length})
+              </button>
+            </div>
+
+            {/* Calendar Source Filter */}
+            <div className="flex flex-wrap gap-1 items-center">
+              <Globe size={13} className="text-gray-400 mr-1" />
+              <span className="text-xs text-gray-400 mr-2">{t('nd_calendar_filter')}:</span>
+              <button
+                onClick={() => setSelectedCalendar('all')}
+                className={`px-3 py-1 rounded-lg text-xs transition ${
+                  selectedCalendar === 'all'
+                    ? 'bg-brand-500 text-white font-medium shadow-sm'
+                    : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {t('nd_calendar_all')}
+              </button>
+              <button
+                onClick={() => setSelectedCalendar('greek')}
+                className={`px-3 py-1 rounded-lg text-xs transition ${
+                  selectedCalendar === 'greek'
+                    ? 'bg-brand-500 text-white font-medium shadow-sm'
+                    : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {t('nd_calendar_greek')}
+              </button>
+              <button
+                onClick={() => setSelectedCalendar('intl')}
+                className={`px-3 py-1 rounded-lg text-xs transition ${
+                  selectedCalendar === 'intl'
+                    ? 'bg-brand-500 text-white font-medium shadow-sm'
+                    : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {t('nd_calendar_intl')}
+              </button>
+            </div>
           </div>
 
-          {/* Month Selector */}
-          <div className="flex flex-wrap gap-1 items-center">
+          {/* Row 2: Month Filter */}
+          <div className="flex flex-wrap gap-1 items-center pt-1 border-t border-gray-50 dark:border-gray-900/40">
             <Filter size={13} className="text-gray-400 mr-1" />
             <span className="text-xs text-gray-400 mr-2">Month:</span>
             {MONTHS.map((m) => (
@@ -196,6 +241,7 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
               </button>
             ))}
           </div>
+
         </div>
       </div>
 
@@ -223,13 +269,18 @@ export default function NameDaysDirectory({ recipients }: NameDaysDirectoryProps
                     <span className="font-bold text-gray-900 dark:text-white text-base leading-tight">
                       {nd.name}
                     </span>
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                      isToday
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                        : 'bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300'
-                    }`}>
-                      {formatDate(nd.date)}
-                    </span>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        isToday
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                          : 'bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300'
+                      }`}>
+                        {formatDate(nd.date)}
+                      </span>
+                      <span className="text-[9px] text-gray-400 uppercase font-medium tracking-wide">
+                        {nd.isGreek && nd.isInternational ? 'Shared' : nd.isGreek ? 'Greek' : 'International'}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="text-xs text-gray-400 italic leading-snug">
