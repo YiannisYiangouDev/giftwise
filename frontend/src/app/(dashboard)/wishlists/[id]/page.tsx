@@ -9,8 +9,8 @@ import type { WishlistItemRow, WishlistWithRecipient, RecipientRow } from '@/typ
 import DeleteItemButton from './DeleteItemButton'
 import ItemStatusButton from '@/components/ItemStatusButton'
 import ShareWishlistButton from '@/components/ShareWishlistButton'
-
 import PrintableWishlistButton from '@/components/PrintableWishlistButton'
+import EmailPdfButton from '@/components/EmailPdfButton'
 
 export default async function WishlistDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -46,6 +46,7 @@ export default async function WishlistDetailPage({ params }: { params: Promise<{
         <div className="flex flex-wrap gap-2">
           <ShareWishlistButton wishlistId={id} shareToken={wl.share_token} isPublic={wl.is_public} />
           <PrintableWishlistButton />
+          <EmailPdfButton wishlistId={id} />
           <Link href={`/wishlists/${id}/edit`} className="btn-secondary !py-2 !px-4 !text-xs">
             <Edit size={14} /> Edit
           </Link>
