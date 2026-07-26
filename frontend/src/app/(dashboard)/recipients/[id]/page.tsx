@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { Edit, Gift, Plus, Wallet } from 'lucide-react'
 import type { RecipientRow, WishlistRow } from '@/types/rows'
 import BudgetRing from '@/components/BudgetRing'
+import AiGiftSuggestions from '@/components/AiGiftSuggestions'
 
 function daysUntilBirthday(birthday: string): number | null {
   if (!birthday) return null
@@ -149,6 +150,15 @@ export default async function RecipientDetailPage({ params }: { params: Promise<
           </div>
         )}
       </div>
+
+      {/* AI Gift Suggestions */}
+      <AiGiftSuggestions
+        relationship={recipient.relationship}
+        notes={recipient.notes}
+        budgetMin={recipient.budget_min}
+        budgetMax={recipient.budget_max}
+        birthday={recipient.birthday}
+      />
     </div>
   )
 }
