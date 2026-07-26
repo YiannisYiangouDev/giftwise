@@ -32,7 +32,7 @@ export default async function SavingsPage() {
   const monthsUntilChristmas = Math.max(1, Math.ceil((christmasDate.getTime() - today.getTime()) / (1000 * 3600 * 24 * 30.4)))
 
   // 3. Fetch savings goals
-  let { data: goals, error: goalsError } = await supabase
+  let { data: goals } = await supabase
     .from('savings_goals')
     .select('*')
     .order('deadline', { ascending: true })

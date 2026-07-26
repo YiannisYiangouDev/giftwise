@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { PiggyBank, Target, Plus, Wallet, Sparkles, TrendingUp, ChevronRight, History } from 'lucide-react'
+import { PiggyBank, Target, Plus, Wallet, Sparkles, TrendingUp, History } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
 import { NewGoalModal, LogTransactionModal } from '@/components/SavingsModals'
 import SavingsChart from '@/components/SavingsChart'

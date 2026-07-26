@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Loader2, PiggyBank, Target, Calendar } from 'lucide-react'
+import { X, Loader2, PiggyBank, Target } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/components/Toast'
 import { useLanguage } from '@/context/LanguageContext'
