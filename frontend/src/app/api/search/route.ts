@@ -84,9 +84,9 @@ async function tryFlareSolverr(query: string, domain: 'cy' | 'gr') {
       body: JSON.stringify({
         cmd: 'request.get',
         url,
-        maxTimeout: 20000,
+        maxTimeout: 6000,
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) return []
     const data = await res.json()
