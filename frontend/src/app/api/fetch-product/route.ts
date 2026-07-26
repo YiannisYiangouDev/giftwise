@@ -56,47 +56,53 @@ export async function GET(request: Request) {
   }
 
   const slugName = extractSlugName(url)
+  const hostname = new URL(url).hostname.toLowerCase()
 
-  // Step 1: Handle Shopify URLs natively via public product JSON API
-  const shopifyProduct = await tryShopifyProductFetch(url)
-  if (shopifyProduct) {
-    return NextResponse.json({ ...shopifyProduct, from: 'shopify_api' })
-  }
-
-  // Step 2: Handle WooCommerce URLs natively via public product REST API
-  const woocommerceProduct = await tryWooCommerceProductFetch(url)
-  if (woocommerceProduct) {
-    return NextResponse.json({ ...woocommerceProduct, from: 'woocommerce_api' })
-  }
-
-  // Step 3: Python cloudscraper (bypasses Cloudflare)
-  try {
-    const { spawnSync } = require('child_process')
-    const path = require('path')
-    const script = path.join(process.cwd(), 'scripts', 'skroutz_helper.py')
-    const py = spawnSync('python3', [script, 'fetch', url], { timeout: 10000, encoding: 'utf8' })
-    const out = py.stdout?.trim() || ''
-    if (out && !py.error) {
-      const data = JSON.parse(out)
-      if (data.name) {
-        return NextResponse.json({ name: data.name, price: data.price, image_url: data.image_url, from: 'python' })
+  // Route: Skroutz
+  if (hostname.includes('skroutz.cy') || hostname.includes('skroutz.gr')) {
+    // Python scraper
+    try {
+      const { spawnSync } = require('child_process')
+      const path = require('path')
+      const script = path.join(process.cwd(), 'scripts', 'skroutz_helper.py')
+      const py = spawnSync('python3', [script, 'fetch', url], { timeout: 8000, encoding: 'utf8' })
+      const out = py.stdout?.trim() || ''
+      if (out && !py.error) {
+        const data = JSON.parse(out)
+        if (data.name) {
+          return NextResponse.json({ name: data.name, price: data.price, image_url: data.image_url, from: 'python' })
+        }
       }
-    }
-  } catch {}
+    } catch {}
 
-  // Step 4: Direct fetch (works for non-Cloudflare sites like Electroline, Cablenet)
+    // FlareSolverr direct fallback
+    const bypassed = await tryFlareSolverr(url)
+    if (bypassed) {
+      return NextResponse.json({ name: bypassed.name || slugName, price: bypassed.price, image_url: bypassed.image_url, from: 'flaresolverr' })
+    }
+
+    // Slug fallback
+    return NextResponse.json({ name: slugName, price: null, image_url: null, from: 'url' })
+  }
+
+  // Route: WooCommerce (Electroline, Cablenet)
+  if (hostname.includes('electroline.com.cy') || hostname.includes('cablenet.com.cy') || hostname.includes('shop.cablenet.com.cy')) {
+    const WooCommerceProduct = await tryWooCommerceProductFetch(url)
+    if (WooCommerceProduct) return NextResponse.json({ ...WooCommerceProduct, from: 'woocommerce_api' })
+  }
+
+  // Route: Shopify (Beauty Bar)
+  if (hostname.includes('beautybar.com.cy')) {
+    const shopifyProduct = await tryShopifyProductFetch(url)
+    if (shopifyProduct) return NextResponse.json({ ...shopifyProduct, from: 'shopify_api' })
+  }
+
+  // Default fallback: try direct fetch, then slug fallback
   const direct = await tryDirect(url)
   if (direct) {
     return NextResponse.json({ name: direct.name || slugName, price: direct.price, image_url: direct.image_url, from: 'direct' })
   }
 
-  // Step 5: FlareSolverr (Docker-based, if running)
-  const bypassed = await tryFlareSolverr(url)
-  if (bypassed) {
-    return NextResponse.json({ name: bypassed.name || slugName, price: bypassed.price, image_url: bypassed.image_url, from: 'flaresolverr' })
-  }
-
-  // Step 6: URL slug fallback (always works)
   return NextResponse.json({ name: slugName, price: null, image_url: null, from: 'url' })
 }
 
