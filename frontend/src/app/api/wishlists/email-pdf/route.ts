@@ -112,7 +112,23 @@ export async function POST(request: Request) {
       doc.text(name, 20, y)
       doc.text(item.target_price ? `EUR ${item.target_price}` : '—', 100, y)
       doc.text(item.current_best_price ? `EUR ${item.current_best_price}` : '—', 130, y)
-      doc.text(item.status.toUpperCase(), 160, y)
+      
+      let statusStr = item.status.toUpperCase()
+      if (item.is_wrapped) {
+        statusStr += ' (WRAPPED)'
+      }
+      doc.text(statusStr, 160, y)
+
+      if (item.card_message) {
+        y += 5
+        doc.setFont('helvetica', 'italic')
+        doc.setFontSize(8)
+        doc.setTextColor(120, 120, 120)
+        doc.text(`Card: "${item.card_message.substring(0, 75)}${item.card_message.length > 75 ? '...' : ''}"`, 22, y)
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(9)
+        doc.setTextColor(60, 60, 60)
+      }
 
       y += 10
     })

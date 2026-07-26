@@ -99,7 +99,17 @@ export default async function WishlistDetailPage({ params }: { params: Promise<{
                          item.status === 'purchased' && item.claimed_by_name ? `Purchased by ${item.claimed_by_name}` :
                          item.status}
                       </span>
+                      {item.is_wrapped && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
+                          🎁 Wrapped ({item.wrap_style})
+                        </span>
+                      )}
                     </div>
+                    {item.card_message && (
+                      <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 italic bg-gray-50 dark:bg-gray-800/20 p-2 rounded-lg border border-dashed border-gray-200 dark:border-gray-800/80 inline-block">
+                        📝 "{item.card_message}"
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-1.5 border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100 dark:border-gray-800/60">

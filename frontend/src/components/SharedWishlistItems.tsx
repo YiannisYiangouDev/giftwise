@@ -19,6 +19,10 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
   const [loading, setLoading] = useState<string | null>(null) // Item ID currently updating
   const [currentUser, setCurrentUser] = useState<{ id: string; email?: string; name?: string } | null>(null)
 
+  const [addWrapping, setAddWrapping] = useState(false)
+  const [wrapStyle, setWrapStyle] = useState('Standard Wrap')
+  const [cardMessage, setCardMessage] = useState('')
+
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'wanted' | 'claimed' | 'purchased'>('all')
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>('newest')
@@ -75,6 +79,9 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
     // Pre-fill name from logged-in user or localStorage
     const savedName = localStorage.getItem('giftwise_claimant_name') || ''
     setClaimName(currentUser?.name || savedName || '')
+    setAddWrapping(false)
+    setWrapStyle('Standard Wrap')
+    setCardMessage('')
     setIsModalOpen(true)
   }
 
@@ -98,6 +105,9 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
         status: 'claimed',
         claimed_by_name: name,
         claimed_at: new Date().toISOString(),
+        is_wrapped: addWrapping,
+        wrap_style: addWrapping ? wrapStyle : null,
+        card_message: addWrapping ? cardMessage.trim() || null : null,
       }
 
       if (currentUser) {
@@ -126,6 +136,9 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
     } finally {
       setLoading(null)
       setSelectedItem(null)
+      setAddWrapping(false)
+      setWrapStyle('Standard Wrap')
+      setCardMessage('')
     }
   }
 
@@ -296,6 +309,11 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
                     {item.status === 'claimed' && `Claimed by ${item.claimed_by_name || 'Guest'}`}
                     {item.status === 'purchased' && `Purchased${item.claimed_by_name ? ` by ${item.claimed_by_name}` : ''}`}
                   </span>
+                  {item.is_wrapped && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
+                      🎁 Wrapped ({item.wrap_style || 'Standard'})
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -408,6 +426,52 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition"
                   autoFocus
                 />
+              </div>
+
+              <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={addWrapping}
+                    onChange={(e) => setAddWrapping(e.target.checked)}
+                    className="rounded border-gray-300 dark:border-gray-700 text-brand-500 focus:ring-brand-500"
+                  />
+                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
+                    Add gift wrapping & greeting card
+                  </span>
+                </label>
+
+                {addWrapping && (
+                  <div className="space-y-3 mt-3 animate-in slide-in-from-top-1 duration-150">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                        Wrapping Style
+                      </label>
+                      <select
+                        value={wrapStyle}
+                        onChange={(e) => setWrapStyle(e.target.value)}
+                        className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition text-xs"
+                      >
+                        <option value="Standard Wrap">🎁 Standard Gift Wrapping</option>
+                        <option value="Birthday Theme">🎂 Birthday Theme</option>
+                        <option value="Christmas Theme">🎄 Christmas Theme</option>
+                        <option value="Kraft Paper Minimalist">🍃 Kraft Paper Minimalist</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                        Greeting Card Message
+                      </label>
+                      <textarea
+                        value={cardMessage}
+                        onChange={(e) => setCardMessage(e.target.value)}
+                        placeholder="Write your personal wishes here..."
+                        rows={2}
+                        className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition text-xs resize-none"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-3 justify-end pt-2">

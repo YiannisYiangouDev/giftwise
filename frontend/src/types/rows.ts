@@ -38,6 +38,9 @@ export interface WishlistItemRow {
   claimed_by_name: string | null
   claimed_at: string | null
   notes: string | null
+  is_wrapped: boolean
+  wrap_style: string | null
+  card_message: string | null
   created_at: string
 }
 
