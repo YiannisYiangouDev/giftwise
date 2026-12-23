@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createClient as createServerSupabase } from '@/lib/supabase/server'
 import { sendPushToUser } from '@/lib/push-helper'
 
 export async function POST(req: NextRequest) {
   try {
+    const { data: { user } } = await (await createServerSupabase()).auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
     const resendKey = process.env.RESEND_API_KEY
 
-    if (!url || !serviceKey || !resendKey) {
+    if (!url || !serviceKey) {
       return NextResponse.json({ error: 'Missing configuration keys' }, { status: 500 })
     }
 
@@ -30,6 +34,10 @@ export async function POST(req: NextRequest) {
 
     if (contribErr || !contrib) {
       return NextResponse.json({ error: contribErr?.message || 'Contribution not found' }, { status: 404 })
+    }
+
+    if (contrib.user_id !== user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     // Fetch item and wishlist details
@@ -76,17 +84,22 @@ export async function POST(req: NextRequest) {
       contributorName = userData.user?.user_metadata?.full_name || userData.user?.email || 'A family member'
     }
 
+    // Nobody needs a notification about their own contribution
+    if (recipient.user_id === user.id) return NextResponse.json({ success: true })
+
     // Send Web Push notification to recipient user
-    sendPushToUser(
+    await sendPushToUser(
       recipient.user_id,
       {
         title: '💰 New Gift Contribution!',
         body: `${contributorName} contributed €${Number(contrib.amount).toFixed(2)} to ${item.product_name}!`,
         url: `/wishlists/${item.wishlist_id}`,
         tag: `contrib-${contributionId}`,
-      },
-      'notify_contributions'
-    ).catch((err: any) => console.error('Push error in contribution:', err))
+      }
+    )
+
+    // Email is optional; the notification above doesn't depend on it.
+    if (!resendKey) return NextResponse.json({ success: true })
 
     // Fetch owner email
     const { data: ownerData, error: ownerErr } = await adminClient.auth.admin.getUserById(recipient.user_id)

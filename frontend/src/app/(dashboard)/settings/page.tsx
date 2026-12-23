@@ -5,6 +5,8 @@ import { Bell, Mail, Smartphone, Trash2, AlertTriangle, Calendar, Copy, Check, G
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/components/Toast'
+import { disablePush, enablePush, pushIsOn, pushSupported } from '@/lib/push-client'
+import { reportError } from '@/lib/report-error'
 import { useLanguage } from '@/context/LanguageContext'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import { listTokensAction, generateTokenAction, revokeTokenAction } from '@/app/actions/tokenActions'
@@ -14,6 +16,7 @@ export default function SettingsPage() {
   const { t } = useLanguage()
   const [emailAlerts, setEmailAlerts] = useState(true)
   const [pushAlerts, setPushAlerts] = useState(false)
+  const [pushBusy, setPushBusy] = useState(false)
   const [priceDropThreshold, setPriceDropThreshold] = useState(10)
   const [showDelete, setShowDelete] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState('')
@@ -39,88 +42,44 @@ export default function SettingsPage() {
       }
     })
 
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setPushAlerts(Notification.permission === 'granted')
-    }
+    setPushAlerts(pushIsOn())
   }, [])
 
   async function handleTogglePush() {
-    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !pushAlerts) {
-      toast("Notifications aren't set up for GiftWise yet.", 'error')
+    if (!pushSupported()) {
+      toast(t('push_unsupported'), 'error')
       return
     }
-
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-      toast('This browser does not support push notifications.', 'error')
-      return
-    }
-
-    if (Notification.permission === 'granted' && pushAlerts) {
-      setPushAlerts(false)
-      toast('Push notifications disabled for this device.')
-      return
-    }
-
-    const permission = await Notification.requestPermission()
-    if (permission === 'granted') {
-      try {
-        const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-        if (vapidKey) {
-          const reg = await navigator.serviceWorker.ready
-          const sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidKey),
-          })
-          const subJson = sub.toJSON()
-          if (subJson && subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
-            await fetch('/api/push/subscribe', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ subscription: subJson }),
-            })
-          }
-        }
+    setPushBusy(true)
+    try {
+      if (pushAlerts) {
+        await disablePush(true)
+        setPushAlerts(false)
+        toast(t('push_off'))
+      } else if (await enablePush() === 'on') {
         setPushAlerts(true)
-        toast('Push notifications activated!')
-      } catch (err: any) {
-        toast(`Push subscription failed: ${err.message || err}`, 'error')
+        toast(t('push_on'))
+      } else {
+        toast(t('push_denied'), 'error')
       }
-    } else {
-      setPushAlerts(false)
-      toast('Permission denied for push notifications.', 'error')
+    } catch (err) {
+      reportError(err)
+      toast(t('push_failed'), 'error')
+    } finally {
+      setPushBusy(false)
     }
   }
 
   async function handleSendTestPush() {
-    if (!('Notification' in window) || Notification.permission !== 'granted') {
-      toast('Please enable push notification permissions first.', 'error')
-      return
-    }
-
+    setPushBusy(true)
     try {
-      const reg = await navigator.serviceWorker.ready
-      reg.showNotification('🎁 GiftWise Test Notification', {
-        body: 'Push notifications are working perfectly on your device!',
-        icon: '/web-app-manifest-192x192.png',
-        badge: '/web-app-manifest-192x192.png',
-        data: { url: '/settings' },
-        tag: 'test-push',
-      } as any)
-      toast('Test push notification dispatched!')
-    } catch (err: any) {
-      toast(`Failed to send test push: ${err.message || err}`, 'error')
+      const res = await fetch('/api/push/test', { method: 'POST' })
+      toast(t(res.ok ? 'push_test_sent' : 'push_failed'), res.ok ? 'success' : 'error')
+    } catch {
+      toast(t('push_failed'), 'error')
+    } finally {
+      setPushBusy(false)
     }
-  }
-
-  function urlBase64ToUint8Array(base64String: string) {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-    const rawData = window.atob(base64)
-    const outputArray = new Uint8Array(rawData.length)
-    for (let i = 0; i < rawData.length; ++i) {
-      outputArray[i] = rawData.charCodeAt(i)
-    }
-    return outputArray
   }
 
   async function handleDelete() {
@@ -319,11 +278,11 @@ export default function SettingsPage() {
                 <Smartphone size={16} className="text-gray-400" />
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Push notifications</p>
-                <p className="text-[11px] text-gray-400">Browser & device push alerts</p>
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('push_notifications')}</p>
+                <p className="text-[11px] text-gray-400">{t('push_what')}</p>
               </div>
             </div>
-            <button onClick={handleTogglePush}
+            <button onClick={handleTogglePush} disabled={pushBusy} role="switch" aria-checked={pushAlerts} aria-label={t('push_notifications')}
               className={`lux-toggle ${pushAlerts ? 'bg-brand-500' : 'bg-gray-200 dark:bg-gray-700'}`}>
               <span className={`lux-toggle-dot ${pushAlerts ? 'left-[22px]' : 'left-0.5'}`} />
             </button>
@@ -333,9 +292,10 @@ export default function SettingsPage() {
             <div className="pt-2">
               <button
                 onClick={handleSendTestPush}
+                disabled={pushBusy}
                 className="w-full text-xs font-semibold py-2 px-3 bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 border border-brand-200/50 dark:border-brand-800/30 rounded-xl hover:bg-brand-100/60 transition"
               >
-                Send Test Push Notification
+                {t('test_push')}
               </button>
             </div>
           )}

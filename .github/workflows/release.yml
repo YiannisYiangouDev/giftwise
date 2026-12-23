@@ -1,7 +1,7 @@
 name: Release image
 
 # Builds the app image for deploy.sh and attaches it to a GitHub release.
-# The three values below are public: every visitor's browser receives them. Never add secret keys here.
+# The values below are public: every visitor's browser receives them. Never add secret keys here.
 on:
   push:
     tags: ['release-*']
@@ -13,6 +13,7 @@ env:
   NEXT_PUBLIC_SUPABASE_URL: https://pnmsysqljdnprcwkerlf.supabase.co
   NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_V9SkfWk1KT6H731G8nwy2A_r3GdQ9R6
   NEXT_PUBLIC_APP_URL: https://giftwise.shillopelloi.com/
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: BNVmXIxKgyxFFNc8ZKzXdQxrv-d95ZL0fsFz-VAw1_UyE2i_QTEmzwFbvKq9pXFM7k2y2PbDX5qWVsvF2t1Vlac
 
 jobs:
   image:
@@ -24,7 +25,7 @@ jobs:
       - name: Compile (on Alpine, like the live image)
         run: |
           docker run --rm -e NEXT_TELEMETRY_DISABLED=1 \
-            -e NEXT_PUBLIC_SUPABASE_URL -e NEXT_PUBLIC_SUPABASE_ANON_KEY -e NEXT_PUBLIC_APP_URL \
+            -e NEXT_PUBLIC_SUPABASE_URL -e NEXT_PUBLIC_SUPABASE_ANON_KEY -e NEXT_PUBLIC_APP_URL -e NEXT_PUBLIC_VAPID_PUBLIC_KEY \
             -v "$PWD/frontend:/app" -w /app node:20-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
       - name: Package
         run: |

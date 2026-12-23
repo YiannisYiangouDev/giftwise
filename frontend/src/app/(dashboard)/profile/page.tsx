@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { disablePush } from '@/lib/push-client'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/components/Toast'
 import { User, Image as ImageIcon, Camera, Loader2 } from 'lucide-react'
@@ -62,6 +63,7 @@ export default function ProfilePage() {
   }
 
   async function handleSignOut() {
+    await disablePush(false).catch(() => {}) // this phone may belong to someone else next
     await supabase.auth.signOut()
     router.push('/login')
   }

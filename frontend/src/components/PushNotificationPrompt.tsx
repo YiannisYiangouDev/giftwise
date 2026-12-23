@@ -1,92 +1,49 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { Bell, X, Check, Sparkles } from 'lucide-react'
-
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const rawData = window.atob(base64)
-  const outputArray = new Uint8Array(rawData.length)
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i)
-  }
-  return outputArray
-}
+import { useToast } from '@/components/Toast'
+import { useLanguage } from '@/context/LanguageContext'
+import { enablePush, pushSupported, refreshPush } from '@/lib/push-client'
+import { reportError } from '@/lib/report-error'
 
 export default function PushNotificationPrompt() {
+  const { t } = useLanguage()
+  const { toast } = useToast()
   const [showPrompt, setShowPrompt] = useState(false)
   const [loading, setLoading] = useState(false)
   const [subscribedSuccess, setSubscribedSuccess] = useState(false)
 
+  // Not on the login page or on shared lists: a device is registered to a member.
+  const pathname = usePathname()
+  const members = pathname !== '/login' && !pathname.startsWith('/s/')
+
   useEffect(() => {
-    // Without a key the button can't do anything, so don't offer it.
-    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return
-
-    // Check if push notifications are supported and permission is 'default'
-    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-      return
-    }
-
-    const permission = Notification.permission
-    if (permission !== 'default') {
+    if (!members || !pushSupported()) return
+    if (Notification.permission !== 'default') {
+      refreshPush().catch(() => {})
       return
     }
 
     const dismissedAt = localStorage.getItem('giftwise_push_dismissed')
-    const now = Date.now()
-    // Show prompt if not dismissed within last 7 days
-    if (dismissedAt && now - parseInt(dismissedAt, 10) < 7 * 24 * 60 * 60 * 1000) {
-      return
-    }
+    if (dismissedAt && Date.now() - parseInt(dismissedAt, 10) < 7 * 24 * 60 * 60 * 1000) return
 
     const timer = setTimeout(() => setShowPrompt(true), 3500)
     return () => clearTimeout(timer)
-  }, [])
+  }, [members])
 
   const handleSubscribe = async () => {
-    const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-    if (!vapidKey) {
-      console.warn('VAPID public key missing')
-      return
-    }
-
     setLoading(true)
-
     try {
-      const permission = await Notification.requestPermission()
-      if (permission !== 'granted') {
-        setShowPrompt(false)
-        setLoading(false)
-        return
-      }
-
-      const reg = await navigator.serviceWorker.ready
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      })
-
-      const subJson = subscription.toJSON()
-      if (!subJson || !subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
-        console.warn('Incomplete push subscription payload', subJson)
-        setLoading(false)
-        return
-      }
-
-      const res = await fetch('/api/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscription: subJson }),
-      })
-
-      if (res.ok) {
-        setShowPrompt(false)
+      if (await enablePush() === 'on') {
         setSubscribedSuccess(true)
         setTimeout(() => setSubscribedSuccess(false), 4000)
       }
     } catch (err) {
-      console.error('Failed to subscribe to Web Push:', err)
+      reportError(err)
+      toast(t('push_failed'), 'error')
     } finally {
+      setShowPrompt(false)
       setLoading(false)
     }
   }
@@ -105,20 +62,20 @@ export default function PushNotificationPrompt() {
             <Check size={18} />
           </div>
           <div className="text-xs">
-            <p className="font-semibold">Push Notifications Enabled!</p>
-            <p className="text-[11px] text-gray-300">You will receive instant alerts for price drops & Secret Santa.</p>
+            <p className="font-semibold">{t('push_on')}</p>
+            <p className="text-[11px] text-gray-300">{t('push_what')}</p>
           </div>
         </div>
       )}
 
       {/* Permission Banner Prompt */}
-      {showPrompt && (
+      {showPrompt && members && (
         <div className="fixed bottom-[calc(5rem+var(--sab))] md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-4 duration-300">
           <div className="bg-white/95 dark:bg-gray-900/95 border border-brand-500/30 dark:border-brand-500/20 shadow-2xl rounded-2xl p-4 backdrop-blur-md relative overflow-hidden">
             <button
               onClick={handleDismiss}
               className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg transition"
-              aria-label="Dismiss prompt"
+              aria-label={t('push_ask_later')}
             >
               <X size={16} />
             </button>
@@ -130,11 +87,11 @@ export default function PushNotificationPrompt() {
 
               <div className="flex-1 min-w-0 pr-4">
                 <div className="flex items-center gap-1.5 mb-0.5">
-                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Enable Instant Alerts</h4>
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t('push_ask_title')}</h4>
                   <Sparkles size={12} className="text-lux-gold" />
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400 leading-snug">
-                  Never miss price drops on wishlist gifts or Secret Santa Q&A replies.
+                  {t('push_what')}
                 </p>
 
                 <div className="mt-3 flex items-center gap-2">
@@ -143,14 +100,14 @@ export default function PushNotificationPrompt() {
                     disabled={loading}
                     className="btn-primary !py-1.5 !px-3.5 !text-xs shadow-md shadow-brand-500/20"
                   >
-                    {loading ? 'Enabling...' : 'Enable Notifications'}
+                    {t('push_ask_yes')}
                   </button>
 
                   <button
                     onClick={handleDismiss}
                     className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 font-medium px-2 py-1 transition"
                   >
-                    Maybe later
+                    {t('push_ask_later')}
                   </button>
                 </div>
               </div>

@@ -46,7 +46,7 @@ export default async function WishlistDetailPage({ params }: { params: Promise<{
         <div className="flex flex-wrap gap-2">
           <ShareWishlistButton wishlistId={id} shareToken={wl.share_token} isPublic={wl.is_public} />
           <PrintableWishlistButton />
-          <EmailPdfButton wishlistId={id} />
+          {process.env.RESEND_API_KEY && <EmailPdfButton wishlistId={id} />}
           <Link href={`/wishlists/${id}/edit`} className="btn-secondary !py-2 !px-4 !text-xs">
             <Edit size={14} /> Edit
           </Link>

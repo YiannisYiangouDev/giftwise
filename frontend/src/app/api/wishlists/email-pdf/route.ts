@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createClient as createServerSupabase } from '@/lib/supabase/server'
 import { jsPDF } from 'jspdf'
 
 export async function POST(request: Request) {
   try {
+    const session = await createServerSupabase()
+    const { data: { user } } = await session.auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const { wishlistId, email } = await request.json()
 
     if (!wishlistId || !email) {
@@ -17,6 +22,10 @@ export async function POST(request: Request) {
     if (!url || !serviceKey || !resendKey) {
       return NextResponse.json({ error: 'Server configuration missing' }, { status: 500 })
     }
+
+    // Only for a wishlist this person can open themselves
+    const { data: visible } = await session.from('wishlists').select('id').eq('id', wishlistId).maybeSingle()
+    if (!visible) return NextResponse.json({ error: 'Wishlist not found' }, { status: 404 })
 
     const supabase = createClient(url, serviceKey)
 

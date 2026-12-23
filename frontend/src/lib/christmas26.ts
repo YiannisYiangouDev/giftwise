@@ -128,6 +128,7 @@ export function tableClient(admin: ReturnType<typeof import('@/lib/supabase/admi
     select(cols?: string): any
     insert(row: Record<string, unknown>): any
     update(row: Record<string, unknown>): any
+    upsert(row: Record<string, unknown>, options: { onConflict: string }): any
     delete(): any
   }
 }

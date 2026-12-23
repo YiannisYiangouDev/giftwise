@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createClient as createServerSupabase } from '@/lib/supabase/server'
 import { sendPushToUser } from '@/lib/push-helper'
 
 export async function POST(req: NextRequest) {
   try {
+    const { data: { user } } = await (await createServerSupabase()).auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
     const resendKey = process.env.RESEND_API_KEY
 
-    if (!url || !serviceKey || !resendKey) {
+    if (!url || !serviceKey) {
       return NextResponse.json({ error: 'Missing configuration keys' }, { status: 500 })
     }
 
@@ -32,6 +36,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: qaErr?.message || 'QA message not found' }, { status: 404 })
     }
 
+    if (user.id !== (type === 'question' ? qa.giver_user_id : qa.receiver_user_id) || (type !== 'question' && !qa.answer)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
     // Fetch group details
     const { data: group } = await adminClient
       .from('secret_santa_groups')
@@ -42,7 +50,7 @@ export async function POST(req: NextRequest) {
     const targetUserId = type === 'question' ? qa.receiver_user_id : qa.giver_user_id
 
     // Send Web Push notification
-    sendPushToUser(
+    await sendPushToUser(
       targetUserId,
       {
         title: type === 'question' ? '💬 Secret Santa Question' : '💬 Question Answered!',
@@ -51,9 +59,11 @@ export async function POST(req: NextRequest) {
           : `Your match answered: "${qa.answer}"`,
         url: `/secret-santa/${qa.group_id}`,
         tag: `qa-${questionId}`,
-      },
-      'notify_secret_santa'
-    ).catch((err: any) => console.error('Push error in QA:', err))
+      }
+    )
+
+    // Email is optional; the notification above doesn't depend on it.
+    if (!resendKey) return NextResponse.json({ success: true })
 
     // Fetch recipient email
     const { data: userData, error: userErr } = await adminClient.auth.admin.getUserById(targetUserId)

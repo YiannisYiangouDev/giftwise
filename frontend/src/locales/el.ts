@@ -72,6 +72,16 @@ export const el: Record<TranslationKeys, string> = {
   push_notifications: 'Ειδοποιήσεις Push',
   email_alerts: 'Ειδοποιήσεις Email',
   test_push: 'Αποστολή Δοκιμαστικής Ειδοποίησης',
+  push_what: 'Νέα μηνύματα στον χριστουγεννιάτικο πίνακα και νέα του Secret Santa',
+  push_on: 'Οι ειδοποιήσεις είναι ενεργές',
+  push_off: 'Οι ειδοποιήσεις έκλεισαν σε αυτή τη συσκευή',
+  push_denied: 'Οι ειδοποιήσεις είναι μπλοκαρισμένες. Επίτρεψέ τες για το GiftWise στις ρυθμίσεις του κινητού.',
+  push_unsupported: 'Σε iPhone, πρόσθεσε πρώτα το GiftWise στην οθόνη αφετηρίας και άνοιξέ το από εκεί.',
+  push_failed: 'Κάτι δεν πήγε καλά. Δοκίμασε ξανά.',
+  push_test_sent: 'Στάλθηκε. Θα έρθει σε λίγα δευτερόλεπτα.',
+  push_ask_title: 'Ενεργοποίηση ειδοποιήσεων;',
+  push_ask_yes: 'Ενεργοποίηση',
+  push_ask_later: 'Ίσως αργότερα',
   clear_cache: 'Καθαρισμός Cache & Ανανέωση',
 
   // Analytics & Budget

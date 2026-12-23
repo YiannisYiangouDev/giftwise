@@ -2,7 +2,7 @@
 // Pages always come from the network; only static assets are cached.
 
 // When this file changes, raise the number here and in src/components/providers.tsx (Cloudflare caches this file).
-const CACHE_NAME = 'giftwise-v5'
+const CACHE_NAME = 'giftwise-v6'
 
 // Critical assets to precache on install
 // Never add pages: /login redirects when signed in, and Safari refuses to show a redirected copy.
@@ -108,7 +108,9 @@ self.addEventListener('fetch', (e) => {
 
 // ── Push notifications ──
 self.addEventListener('push', (event) => {
-  const data = event.data?.json() ?? { title: 'GiftWise', body: 'New update!' }
+  // iPhones cancel notifications for an app that receives a push without showing anything.
+  let data = { title: 'GiftWise', body: '' }
+  try { data = event.data?.json() ?? data } catch { /* not JSON: show the default */ }
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
@@ -124,12 +126,12 @@ self.addEventListener('push', (event) => {
 // ── Notification click ──
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = event.notification.data?.url || '/'
+  const target = new URL(event.notification.data?.url || '/', self.location.origin)
+  const url = target.origin === self.location.origin ? target.href : self.location.origin
   event.waitUntil(
-    clients.matchAll({ type: 'window' }).then((windowClients) => {
-      const existing = windowClients.find(c => c.url === url && 'focus' in c)
-      if (existing) return existing.focus()
-      return clients.openWindow(url)
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      const same = open.find((c) => c.url === url)
+      return same ? same.focus() : self.clients.openWindow(url)
     })
   )
 })

@@ -20,7 +20,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       // The number gets a changed sw.js past Cloudflare's cache; raise it together with CACHE_NAME in sw.js.
-      navigator.serviceWorker.register('/sw.js?v=5', { updateViaCache: 'none' }).then(function(reg) {
+      navigator.serviceWorker.register('/sw.js?v=6', { updateViaCache: 'none' }).then(function(reg) {
         console.log('SW registered:', reg.scope);
       }).catch(function(err) {
         console.error('SW registration failed:', err);

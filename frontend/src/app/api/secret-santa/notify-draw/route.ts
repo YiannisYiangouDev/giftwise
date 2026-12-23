@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createClient as createServerSupabase } from '@/lib/supabase/server'
 import { sendPushToUser } from '@/lib/push-helper'
 
 export async function POST(req: NextRequest) {
   try {
+    const { data: { user } } = await (await createServerSupabase()).auth.getUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
     const resendKey = process.env.RESEND_API_KEY
 
-    if (!url || !serviceKey || !resendKey) {
+    if (!url || !serviceKey) {
       return NextResponse.json({ error: 'Missing configuration keys' }, { status: 500 })
     }
 
@@ -24,12 +28,16 @@ export async function POST(req: NextRequest) {
     // Fetch the group name and details
     const { data: group, error: groupErr } = await adminClient
       .from('secret_santa_groups')
-      .select('name, budget')
+      .select('name, budget, creator_id, is_drawn')
       .eq('id', groupId)
       .single()
 
     if (groupErr || !group) {
       return NextResponse.json({ error: groupErr?.message || 'Group not found' }, { status: 404 })
+    }
+
+    if (group.creator_id !== user.id || !group.is_drawn) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     // Fetch participants
@@ -45,18 +53,18 @@ export async function POST(req: NextRequest) {
     // Send emails & web push in parallel to all participants
     const notificationPromises = participants.map(async (p) => {
       // 1. Web Push Notification
-      sendPushToUser(
+      await sendPushToUser(
         p.user_id,
         {
           title: '🎁 Secret Santa Draw Complete!',
           body: `Names have been drawn for ${group.name}! Tap to reveal your match.`,
           url: `/secret-santa/${groupId}`,
           tag: `draw-${groupId}`,
-        },
-        'notify_secret_santa'
-      ).catch(err => console.error('Push error in draw:', err))
+        }
+      )
 
-      // 2. Resend Email
+      // 2. Resend Email (optional)
+      if (!resendKey) return
       const { data: userData } = await adminClient.auth.admin.getUserById(p.user_id)
       const userEmail = userData.user?.email
 
