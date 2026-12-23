@@ -1,7 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { toPublic, validateGift, displayNameOf, tableClient, SHARES_TABLE, type Member, type XmasItem, type XmasShare } from '@/lib/christmas26'
+import { newWishNotification } from '@/lib/new-wish-jokes'
+import { sendPushToEveryoneExcept } from '@/lib/push-helper'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +31,18 @@ export async function GET() {
   return NextResponse.json({ items, members })
 }
 
+const QUIET_MS = 30 * 60 * 1000
+
+/** Tells the others about a new wish, once when someone adds several in a row. */
+async function announceWish(item: XmasItem & { created_at: string }) {
+  const { data, error } = await tableClient(getAdminClient())
+    .select('id, created_at').eq('user_id', item.user_id).order('created_at', { ascending: false }).limit(20)
+  if (error) return
+  const since = Date.parse(item.created_at) - QUIET_MS
+  const recent = (data as { id: string; created_at: string }[]).some(r => r.id !== item.id && Date.parse(r.created_at) > since)
+  if (!recent) await sendPushToEveryoneExcept(item.user_id, newWishNotification(item.owner_name, item.user_id))
+}
+
 /** Add a gift to the caller's own list. */
 export async function POST(req: NextRequest) {
   const sc = await createClient()
@@ -52,5 +66,6 @@ export async function POST(req: NextRequest) {
     .select('*')
     .single()
   if (error) return NextResponse.json({ error: 'Insert failed' }, { status: 500 })
+  after(() => announceWish(data as XmasItem & { created_at: string }))
   return NextResponse.json({ item: toPublic(data as XmasItem, user.id) }, { status: 201 })
 }

@@ -72,7 +72,7 @@ export const el: Record<TranslationKeys, string> = {
   push_notifications: 'Ειδοποιήσεις Push',
   email_alerts: 'Ειδοποιήσεις Email',
   test_push: 'Αποστολή Δοκιμαστικής Ειδοποίησης',
-  push_what: 'Νέα μηνύματα στον χριστουγεννιάτικο πίνακα και νέα του Secret Santa',
+  push_what: 'Νέες ευχές και μηνύματα για τα Χριστούγεννα και νέα του Secret Santa',
   push_on: 'Οι ειδοποιήσεις είναι ενεργές',
   push_off: 'Οι ειδοποιήσεις έκλεισαν σε αυτή τη συσκευή',
   push_denied: 'Οι ειδοποιήσεις είναι μπλοκαρισμένες. Επίτρεψέ τες για το GiftWise στις ρυθμίσεις του κινητού.',

@@ -70,7 +70,7 @@ export const en = {
   push_notifications: 'Push Notifications',
   email_alerts: 'Email Alerts',
   test_push: 'Send Test Push Notification',
-  push_what: 'New messages on the Christmas board, and Secret Santa news',
+  push_what: 'New wishes and messages for Christmas, and Secret Santa news',
   push_on: 'Notifications are on',
   push_off: 'Notifications are off on this device',
   push_denied: "Notifications are blocked. Allow them for GiftWise in your phone's settings.",
