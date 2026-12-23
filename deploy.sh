@@ -4,9 +4,8 @@
 #   GIFTWISE_VPS=<ssh host> ./deploy.sh
 #   GIFTWISE_VPS=<ssh host> ./deploy.sh --rollback     # back to the previous version
 #
-# Everything happens on the VPS. It is small and shared with other sites, so the build gets one CPU
-# and a hard memory limit (GIFTWISE_BUILD_MB), and doesn't start unless that much memory is free.
-# If the build hits the limit, only the build stops. The live .env is only read, never written.
+# GitHub compiles the app (.github/workflows/release.yml); the VPS only downloads and runs it, because
+# it doesn't have the memory for a build. The live .env is never read or written.
 set -euo pipefail
 
 LIVE_DIR=/var/www/giftwise
@@ -43,42 +42,42 @@ elif [ $# -gt 0 ]; then
   echo "Unknown option: $1"; exit 2
 fi
 
-BUILD_MB=${GIFTWISE_BUILD_MB:-2600}
-[[ "$BUILD_MB" =~ ^[0-9]+$ ]] || { echo "GIFTWISE_BUILD_MB must be a number of megabytes."; exit 2; }
-
 cd "$(git rev-parse --show-toplevel)"
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
 SHA=$(git rev-parse --short=12 HEAD)
-NAME="gw-build-$SHA"
+TAG="release-$SHA"
+REPO=$(git config remote.origin.url | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##')
+[[ "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "origin is not a GitHub repository."; exit 1; }
+FILE=giftwise-web.tar.gz
+URL="https://github.com/$REPO/releases/download/$TAG"
+published() { curl -fsIL -o /dev/null -m 20 "$URL/$FILE.sha256" 2>/dev/null; }
 echo "Deploying $SHA ($(git log -1 --format=%s))"
 
 # The [x] keeps pgrep from matching the remote shell that runs it.
 busy=$(vps 'pgrep -f "[d]ocker compose .*(build|up)|[d]ocker build|[n]ext build" || true')
 [ -z "$busy" ] || { echo "Another build or deployment is running on the VPS. Stop it first."; exit 1; }
 
-free_mb=$(vps "awk '/^MemAvailable:/{print int(\$2/1024)}' /proc/meminfo")
-if [ "$free_mb" -lt $((BUILD_MB + 200)) ]; then
-  echo "Not enough free memory on the VPS: $free_mb MB free, $((BUILD_MB + 200)) MB needed. Nothing was changed."; exit 1
+echo "1/3 Building on GitHub"
+if ! published; then
+  git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git tag "$TAG"
+  git push -q origin "refs/tags/$TAG"
+  for i in $(seq 90); do
+    published && break
+    [ "$i" -lt 90 ] || { echo "No finished build after 15 minutes. See https://github.com/$REPO/actions. The live site was not changed."; exit 1; }
+    sleep 10
+  done
 fi
 
-DIR=$(vps 'mktemp -d /var/tmp/giftwise-build.XXXXXX')
-case "$DIR" in /var/tmp/giftwise-build.??????) ;; *) echo "Unexpected build folder: $DIR"; exit 1;; esac
-cleanup() { vps "docker rm -f $NAME >/dev/null 2>&1; rm -rf '$DIR'" || true; }
-trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
-
-echo "1/3 Copying the source"
-git -c core.autocrlf=false archive HEAD frontend Dockerfile.release | vps "tar xf - -C '$DIR'"
-vps "umask 077; grep -E '^NEXT_PUBLIC_(SUPABASE_URL|SUPABASE_ANON_KEY|APP_URL)=' $LIVE_DIR/.env | tr -d '\r\"' > '$DIR/build.env'; [ \$(wc -l < '$DIR/build.env') -eq 3 ]" \
-  || { echo "Could not read the 3 public settings from the live .env"; exit 1; }
-
-echo "2/3 Compiling and packaging (several minutes)"
-vps "docker run --name $NAME --cpus=1 --cpu-shares=128 --memory=${BUILD_MB}m --memory-swap=${BUILD_MB}m --oom-score-adj=1000 \
-  -e NEXT_TELEMETRY_DISABLED=1 --env-file '$DIR/build.env' \
-  -v '$DIR/frontend:/app' -w /app node:20-alpine sh -c 'npm ci --no-audit --no-fund && npm run build' >'$DIR/build.log' 2>&1 \
-  || { tail -40 '$DIR/build.log'; echo 'The build failed. The live site was not changed.'; exit 1; }
-  printf 'node_modules\nsrc\n' > '$DIR/frontend/.dockerignore'
-  docker build -q -f '$DIR/Dockerfile.release' -t $IMAGE:$SHA '$DIR/frontend' >/dev/null"
+echo "2/3 Downloading it to the VPS"
+vps bash -s <<REMOTE || { echo "The download failed. The live site was not changed."; exit 1; }
+set -euo pipefail
+dir=\$(mktemp -d /var/tmp/giftwise-release.XXXXXX)
+trap 'rm -rf "\$dir"' EXIT
+cd "\$dir"
+curl -fsSL --retry 3 -m 600 -O "$URL/$FILE" -O "$URL/$FILE.sha256"
+sha256sum -c --quiet $FILE.sha256
+gunzip -c $FILE | docker load >/dev/null
+REMOTE
 
 echo "3/3 Switching the live site"
 vps bash -s <<REMOTE

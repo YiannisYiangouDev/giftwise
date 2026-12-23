@@ -66,7 +66,7 @@ giftwise/
 9 tables with Row Level Security: `recipients`, `wishlists`, `wishlist_items`, `price_history`, `tracked_stores`, `notifications`, `contributions`, `secret_santa_groups`, `secret_santa_participants`
 
 ## How to deploy
-The live site runs in Docker on a small VPS shared with other sites. `deploy.sh` builds the committed code there with one CPU and a hard memory limit, switches over and checks the site. If the new version doesn't answer, it restores the old one. It refuses to start when the VPS doesn't have enough free memory (`GIFTWISE_BUILD_MB`, default 2600, plus 200).
+The live site runs in Docker on a small VPS that doesn't have the memory to build the app. `deploy.sh` tags the current commit so GitHub builds it (`.github/workflows/release.yml`), has the VPS download the finished image, switches over and checks the site. If the new version doesn't answer, it restores the old one.
 
 ```
 export GIFTWISE_VPS=<ssh host of the live server>
@@ -75,7 +75,7 @@ export GIFTWISE_VPS=<ssh host of the live server>
 ```
 
 - Apply new files in `supabase/migrations` before deploying. The script does not touch the database.
-- The live `.env` stays on the VPS and is never overwritten. If a `NEXT_PUBLIC_*` value changes, deploy again, because those are compiled in.
+- The live `.env` stays on the VPS and is never touched. If a `NEXT_PUBLIC_*` value changes, update it in `release.yml` too and deploy again, because those are compiled in.
 
 ## Environment Variables
 
