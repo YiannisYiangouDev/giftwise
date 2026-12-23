@@ -1,0 +1,356 @@
+'use client'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock } from 'lucide-react'
+import { clsx } from 'clsx'
+import { createClient } from '@/lib/supabase/client'
+import { useLanguage } from '@/context/LanguageContext'
+import { useToast } from '@/components/Toast'
+import type { PublicItem } from '@/lib/christmas26'
+
+interface Me { id: string; name: string; mustChange: boolean }
+
+const EMPTY_FORM = { product_name: '', product_url: '', price_eur: '', note: '', priority: 'medium' as 'low' | 'medium' | 'high' }
+
+function isValidLink(v: string): boolean {
+  if (!v.trim()) return true
+  try { const u = new URL(v.trim()); return u.protocol === 'http:' || u.protocol === 'https:' } catch { return false }
+}
+
+const priorityDot: Record<string, string> = {
+  low: 'bg-emerald-400', medium: 'bg-amber-400', high: 'bg-rose-400',
+}
+
+export default function Christmas2026Page() {
+  const { t } = useLanguage()
+  const { toast } = useToast()
+  const [me, setMe] = useState<Me | null>(null)
+  const [items, setItems] = useState<PublicItem[]>([])
+  const [messages, setMessages] = useState<{ id: string; user_id: string; author_name: string; body: string; created_at: string }[]>([])
+  const [msgDraft, setMsgDraft] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [formError, setFormError] = useState('')
+  // password-change card state
+  const [pw, setPw] = useState('')
+  const [pwName, setPwName] = useState('')
+  const [pwError, setPwError] = useState('')
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return
+      const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+      setMe({
+        id: user.id,
+        name: (typeof meta.full_name === 'string' && meta.full_name) || user.email?.split('@')[0] || '',
+        mustChange: user.app_metadata?.must_change_password === true,
+      })
+      setPwName((typeof meta.full_name === 'string' && meta.full_name) || '')
+    })
+  }, [])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    const [itemsRes, msgRes] = await Promise.all([
+      fetch('/api/christmas-2026/items', { credentials: 'same-origin' }),
+      fetch('/api/christmas-2026/messages', { credentials: 'same-origin' }),
+    ])
+    if (itemsRes.ok) setItems((await itemsRes.json()).items ?? [])
+    if (msgRes.ok) setMessages((await msgRes.json()).messages ?? [])
+    setLoading(false)
+  }, [])
+
+  async function sendMessage(e: React.FormEvent) {
+    e.preventDefault()
+    const text = msgDraft.trim()
+    if (!text) return
+    const res = await fetch('/api/christmas-2026/messages', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: text }),
+    })
+    if (res.ok) { setMsgDraft(''); load() }
+  }
+
+  async function deleteMessage(id: string) {
+    const res = await fetch(`/api/christmas-2026/messages/${id}`, { method: 'DELETE', credentials: 'same-origin' })
+    if (res.ok) load()
+  }
+
+  useEffect(() => { if (me && !me.mustChange) load() }, [me, load])
+
+  const groups = useMemo(() => {
+    const m = new Map<string, PublicItem[]>()
+    for (const it of items) {
+      const arr = m.get(it.user_id) ?? []
+      arr.push(it)
+      m.set(it.user_id, arr)
+    }
+    const entries = Array.from(m.entries())
+    if (me) {
+      const ownIdx = entries.findIndex(([, arr]) => arr[0].user_id === me.id)
+      if (ownIdx > 0) entries.unshift(entries.splice(ownIdx, 1)[0])
+    }
+    return entries
+  }, [items, me])
+
+  async function submitForm(e: React.FormEvent) {
+    e.preventDefault()
+    setFormError('')
+    if (!form.product_name.trim()) { setFormError(t('xmas_bad_name')); return }
+    if (!isValidLink(form.product_url)) { setFormError(t('xmas_bad_link')); return }
+    setBusy(true)
+    const url = editingId ? `/api/christmas-2026/items/${editingId}` : '/api/christmas-2026/items'
+    const res = await fetch(url, {
+      method: editingId ? 'PATCH' : 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form),
+    })
+    setBusy(false)
+    if (res.ok) {
+      setForm(EMPTY_FORM)
+      setEditingId(null)
+      toast(editingId ? t('btn_save') : t('xmas_add_gift'), 'success')
+      load()
+    } else {
+      const d = await res.json().catch(() => ({}))
+      setFormError(d.error || 'Error')
+    }
+  }
+
+  function startEdit(it: PublicItem) {
+    setEditingId(it.id)
+    setForm({
+      product_name: it.product_name,
+      product_url: it.product_url ?? '',
+      price_eur: it.price_eur != null ? String(it.price_eur) : '',
+      note: it.note ?? '',
+      priority: it.priority,
+    })
+  }
+
+  async function removeItem(id: string) {
+    const res = await fetch(`/api/christmas-2026/items/${id}`, { method: 'DELETE', credentials: 'same-origin' })
+    if (res.ok) load()
+  }
+
+  async function claim(id: string, undo: boolean) {
+    const res = await fetch(`/api/christmas-2026/items/${id}/claim`, { method: undo ? 'DELETE' : 'POST', credentials: 'same-origin' })
+    if (res.status === 409) toast(t('xmas_claimed_by'), 'error')
+    if (res.ok || res.status === 409) load()
+  }
+
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault()
+    setPwError('')
+    if (pw.length < 8) { setPwError(t('xmas_new_password')); return }
+    setBusy(true)
+    const res = await fetch('/api/christmas-2026/password-change', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw, full_name: pwName }),
+    })
+    setBusy(false)
+    if (res.ok) {
+      setMe(m => (m ? { ...m, mustChange: false, name: pwName.trim() || m.name } : m))
+      load()
+    } else {
+      const d = await res.json().catch(() => ({}))
+      setPwError(d.error || 'Error')
+    }
+  }
+
+  if (!me) {
+    return <div className="flex items-center justify-center py-24 text-gray-400"><TreePine className="animate-pulse" size={28} /></div>
+  }
+
+  if (me.mustChange) {
+    return (
+      <div className="max-w-md mx-auto mt-10 page-enter">
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400">
+            <Lock size={18} />
+            <h2 className="text-lg serif-heading">{t('xmas_must_change_password')}</h2>
+          </div>
+          <form onSubmit={changePassword} className="space-y-3">
+            <input value={pwName} onChange={e => setPwName(e.target.value)} placeholder={t('xmas_your_name')} required
+              className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-950 text-sm focus:ring-1 focus:ring-lux-gold outline-none" />
+            <input type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder={t('xmas_new_password')} required minLength={8}
+              className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-950 text-sm focus:ring-1 focus:ring-lux-gold outline-none" />
+            {pwError && <p className="text-xs text-red-500">{pwError}</p>}
+            <button type="submit" disabled={busy}
+              className="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl text-sm disabled:opacity-40">
+              {t('xmas_change_password')}
+            </button>
+          </form>
+        </div>
+      </div>
+    )
+  }
+
+  const inputCls = 'w-full px-3 py-2 border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-950 text-sm focus:ring-1 focus:ring-lux-gold outline-none'
+
+  return (
+    <div className="space-y-8 page-enter">
+      <div>
+        <div className="flex items-center gap-2 mb-1">
+          <TreePine className="text-brand-500" size={24} />
+          <h1 className="text-2xl sm:text-3xl font-normal tracking-wide text-gray-900 dark:text-white serif-heading">{t('xmas_title')}</h1>
+        </div>
+        <p className="text-gray-400 dark:text-gray-500 text-sm">{t('xmas_subtitle')}</p>
+      </div>
+
+      {/* Family board */}
+      <section className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 uppercase tracking-wider">{t('xmas_board_title')}</h2>
+        {messages.length === 0 && <p className="text-xs text-gray-400">{t('xmas_board_empty')}</p>}
+        {messages.length > 0 && (
+          <ul className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {messages.map(m => (
+              <li key={m.id} className="flex items-start gap-2 text-sm">
+                <span className="w-6 h-6 mt-0.5 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center text-[11px] font-bold flex-shrink-0">
+                  {m.author_name.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] text-gray-400">
+                    {m.author_name} · {new Date(m.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                  </p>
+                  <p className="text-gray-700 dark:text-gray-200 break-words">{m.body}</p>
+                </div>
+                {m.user_id === me.id && (
+                  <button onClick={() => deleteMessage(m.id)} aria-label={t('btn_delete')}
+                    className="p-1 text-gray-300 hover:text-rose-500 flex-shrink-0"><Trash2 size={12} /></button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form onSubmit={sendMessage} className="flex gap-2">
+          <input value={msgDraft} onChange={e => setMsgDraft(e.target.value)} maxLength={500}
+            placeholder={t('xmas_board_placeholder')} className={clsx(inputCls, 'flex-1')} />
+          <button type="submit" disabled={!msgDraft.trim()}
+            className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl disabled:opacity-40 flex-shrink-0">
+            {t('xmas_board_send')}
+          </button>
+        </form>
+      </section>
+
+      {/* Add / edit form */}
+      <form onSubmit={submitForm} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input aria-label={t('xmas_gift_name')} placeholder={t('xmas_gift_name')} value={form.product_name}
+            onChange={e => setForm(f => ({ ...f, product_name: e.target.value }))} maxLength={200} required className={inputCls} />
+          <input aria-label={t('xmas_link')} placeholder={t('xmas_link')} value={form.product_url}
+            onChange={e => setForm(f => ({ ...f, product_url: e.target.value }))} className={inputCls} inputMode="url" />
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">€</span>
+            <input aria-label={t('xmas_price')} placeholder={t('xmas_price_placeholder')} value={form.price_eur} inputMode="decimal"
+              onChange={e => setForm(f => ({ ...f, price_eur: e.target.value }))} className={clsx(inputCls, 'pl-7')} />
+          </div>
+          <select aria-label={t('xmas_priority')} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value as 'low' }))}
+            className={inputCls}>
+            <option value="low">{t('xmas_priority_low')}</option>
+            <option value="medium">{t('xmas_priority_medium')}</option>
+            <option value="high">{t('xmas_priority_high')}</option>
+          </select>
+        </div>
+        <textarea aria-label={t('xmas_note')} placeholder={t('xmas_note')} value={form.note} rows={2} maxLength={500}
+          onChange={e => setForm(f => ({ ...f, note: e.target.value }))} className={inputCls} />
+        {formError && <p role="alert" className="text-xs text-red-500">{formError}</p>}
+        <div className="flex gap-2">
+          <button type="submit" disabled={busy}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold rounded-xl disabled:opacity-40">
+            {editingId ? <Check size={14} /> : <Plus size={14} />} {editingId ? t('btn_save') : t('xmas_add_gift')}
+          </button>
+          {editingId && (
+            <button type="button" onClick={() => { setEditingId(null); setForm(EMPTY_FORM) }}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl">
+              <X size={14} /> {t('btn_cancel')}
+            </button>
+          )}
+        </div>
+      </form>
+
+      {/* Groups by person */}
+      {loading ? (
+        <div className="flex justify-center py-16 text-gray-400"><TreePine className="animate-pulse" size={26} /></div>
+      ) : groups.length === 0 ? (
+        <p className="text-center text-gray-400 py-12">{t('xmas_empty')}</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+          {groups.map(([ownerId, arr]) => {
+            const owner = arr[0].owner_name
+            const isMine = me ? arr[0].user_id === me.id : false
+            return (
+              <section key={ownerId} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 shadow-sm">
+                <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3 flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center text-[11px] font-bold">
+                    {owner.charAt(0).toUpperCase()}
+                  </span>
+                  {owner}
+                  {isMine && <span className="text-[10px] uppercase tracking-wider text-brand-500 font-bold">· {t('xmas_yours')}</span>}
+                </h2>
+                <ul className="space-y-3">
+                  {arr.map(it => (
+                    <li key={it.id} className="border border-gray-50 dark:border-gray-800/60 rounded-xl p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-800 dark:text-gray-100 break-words flex items-center gap-1.5">
+                            <span className={clsx('w-1.5 h-1.5 rounded-full flex-shrink-0', priorityDot[it.priority])} title={t(`xmas_priority_${it.priority}` as 'xmas_priority_low')} />
+                            {it.product_name}
+                          </p>
+                          {it.note && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 break-words">{it.note}</p>}
+                          <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                            {it.price_eur != null && (
+                              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/60 px-1.5 py-0.5 rounded-md">€{Number(it.price_eur).toFixed(2)}</span>
+                            )}
+                            {it.product_url && (
+                              <a href={it.product_url} target="_blank" rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 hover:underline max-w-[180px]">
+                                <ExternalLink size={11} className="flex-shrink-0" />
+                                <span className="truncate">{new URL(it.product_url).hostname}</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                        {isMine ? (
+                          <div className="flex gap-1 flex-shrink-0">
+                            <button onClick={() => startEdit(it)} aria-label={t('btn_edit')}
+                              className="p-2.5 text-gray-400 hover:text-brand-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"><Pencil size={13} /></button>
+                            <button onClick={() => removeItem(it.id)} aria-label={t('btn_delete')}
+                              className="p-2.5 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"><Trash2 size={13} /></button>
+                          </div>
+                        ) : (
+                          <div className="flex-shrink-0 text-right">
+                            {!it.claimed_by_name ? (
+                              <button onClick={() => claim(it.id, false)}
+                                className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg bg-yellow-100 text-yellow-700 hover:bg-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:hover:bg-yellow-900/30 transition">
+                                <Gift size={12} /> {t('xmas_im_buying')}
+                              </button>
+                            ) : it.claimed_by === me?.id ? (
+                              <button onClick={() => claim(it.id, true)}
+                                className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/20 dark:text-green-400 transition">
+                                <Check size={12} /> {t('xmas_undo_claim')}
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                                <Gift size={12} /> {t('xmas_claimed_by')} {it.claimed_by_name}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

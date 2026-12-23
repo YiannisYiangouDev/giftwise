@@ -94,13 +94,25 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
 
-  const protectedPaths = ['/', '/recipients', '/wishlists', '/tracker', '/secret-santa', '/admin', '/settings', '/profile', '/analytics', '/calendar', '/history', '/savings', '/api/account']
+  const protectedPaths = ['/', '/recipients', '/wishlists', '/tracker', '/secret-santa', '/admin', '/settings', '/profile', '/analytics', '/calendar', '/history', '/savings', '/api/account', '/christmas-2026', '/api/christmas-2026']
   const isProtected = protectedPaths.some(p => 
     p === '/' ? pathname === '/' : pathname.startsWith(p)
   )
 
   if (!user && isProtected) {
     return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  // Invited members must replace their temporary password before using anything else.
+  // app_metadata can only be written with the service role, so users cannot clear it themselves.
+  if (user?.app_metadata?.must_change_password === true) {
+    if (pathname.startsWith('/api/')) {
+      if (pathname !== '/api/christmas-2026/password-change') {
+        return NextResponse.json({ error: 'Password change required' }, { status: 403 })
+      }
+    } else if (pathname !== '/christmas-2026' && !pathname.includes('.')) {
+      return NextResponse.redirect(new URL('/christmas-2026', request.url))
+    }
   }
 
   if (user && pathname === '/login') {

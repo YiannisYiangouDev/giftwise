@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Users, ListChecks, TrendingDown, Settings, LayoutDashboard, X, LogOut, User, Download, BarChart3, History, CalendarDays, PiggyBank } from 'lucide-react'
+import { Users, ListChecks, TrendingDown, Settings, LayoutDashboard, X, LogOut, User, Download, BarChart3, History, CalendarDays, PiggyBank, TreePine } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -14,6 +14,7 @@ const nav: { href: string; key: TranslationKeys; icon: any }[] = [
   { href: '/', key: 'nav_dashboard', icon: LayoutDashboard },
   { href: '/recipients', key: 'nav_recipients', icon: Users },
   { href: '/wishlists', key: 'nav_wishlists', icon: ListChecks },
+  { href: '/christmas-2026', key: 'nav_christmas', icon: TreePine },
   { href: '/secret-santa', key: 'nav_secret_santa', icon: Users },
   { href: '/tracker', key: 'nav_price_tracker', icon: TrendingDown },
   { href: '/calendar', key: 'nav_calendar', icon: CalendarDays },

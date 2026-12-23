@@ -1,11 +1,12 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database'
 
 /**
  * Server-only Supabase admin client using the SERVICE_ROLE key.
  * NEVER use this in client components or expose to the browser.
  * The typeof window guard provides runtime protection.
  */
-let adminClient: ReturnType<typeof createSupabaseClient> | null = null
+let adminClient: ReturnType<typeof createSupabaseClient<Database>> | null = null
 
 export function getAdminClient() {
   if (typeof window !== 'undefined') {
@@ -17,7 +18,7 @@ export function getAdminClient() {
     if (!url || !key) {
       throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
     }
-    adminClient = createSupabaseClient(url, key, {
+    adminClient = createSupabaseClient<Database>(url, key, {
       auth: { autoRefreshToken: false, persistSession: false },
     })
   }
