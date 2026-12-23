@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { openLiveChannel } from '@/lib/supabase/live'
 import { MessageSquare, Send } from 'lucide-react'
 
 interface Message {
@@ -37,7 +38,7 @@ export default function SecretSantaChat({ groupId, userId }: { groupId: string; 
       .order('created_at', { ascending: true })
       .then(({ data }) => setMessages((data as Message[]) ?? []))
 
-    const channel = supabase
+    return openLiveChannel(supabase, () => supabase
       .channel(`santa_chat:${groupId}`)
       .on(
         'postgres_changes',
@@ -55,11 +56,7 @@ export default function SecretSantaChat({ groupId, userId }: { groupId: string; 
           })
         }
       )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
+    )
   }, [groupId])
 
   useEffect(() => {

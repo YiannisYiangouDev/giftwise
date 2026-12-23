@@ -8,10 +8,9 @@ import SafeImage from '@/components/SafeImage'
 
 interface Props {
   initialItems: WishlistItemRow[]
-  wishlistId: string
 }
 
-export default function SharedWishlistItems({ initialItems, wishlistId }: Props) {
+export default function SharedWishlistItems({ initialItems }: Props) {
   const [items, setItems] = useState<WishlistItemRow[]>(initialItems)
   const [selectedItem, setSelectedItem] = useState<WishlistItemRow | null>(null)
   const [claimName, setClaimName] = useState('')
@@ -44,34 +43,6 @@ export default function SharedWishlistItems({ initialItems, wishlistId }: Props)
     }
     getUser()
   }, [])
-
-  // Subscribe to realtime item changes (claims/unclaims)
-  useEffect(() => {
-    const channel = supabase
-      .channel(`realtime_wishlist_items:${wishlistId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'wishlist_items',
-          filter: `wishlist_id=eq.${wishlistId}`,
-        },
-        (payload) => {
-          const updatedItem = payload.new as WishlistItemRow
-          setItems(prev =>
-            prev.map(i =>
-              i.id === updatedItem.id ? { ...i, ...updatedItem } : i
-            )
-          )
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [wishlistId])
 
   // Open claim modal
   function openClaimModal(item: WishlistItemRow) {

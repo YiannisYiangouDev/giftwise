@@ -41,7 +41,7 @@ export default async function SharedWishlistPage({ params }: Props) {
           </p>
         </div>
 
-        <SharedWishlistItems initialItems={items ?? []} wishlistId={wishlist.id} />
+        <SharedWishlistItems initialItems={items ?? []} />
       </div>
     </div>
   )

@@ -35,39 +35,6 @@ export default function ContributionPanel({ itemId, totalContributed, isGroupGif
       .eq('item_id', itemId)
       .order('created_at', { ascending: false })
       .then(({ data }) => setContributions((data as Contribution[]) ?? []))
-
-    // Subscribe to realtime changes
-    const channel = supabase
-      .channel(`realtime_contributions:${itemId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'contributions',
-          filter: `item_id=eq.${itemId}`,
-        },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const newContrib = payload.new as Contribution
-            setContributions(prev => {
-              if (prev.some(c => c.id === newContrib.id)) return prev
-              return [newContrib, ...prev]
-            })
-          } else if (payload.eventType === 'DELETE') {
-            const oldContrib = payload.old as { id: string }
-            setContributions(prev => prev.filter(c => c.id !== oldContrib.id))
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedContrib = payload.new as Contribution
-            setContributions(prev => prev.map(c => c.id === updatedContrib.id ? updatedContrib : c))
-          }
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
   }, [itemId])
 
   async function contribute() {

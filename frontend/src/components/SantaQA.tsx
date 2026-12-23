@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { openLiveChannel } from '@/lib/supabase/live'
 import { MessageSquareShare, MessageSquareReply, Send, HelpCircle, CheckCircle } from 'lucide-react'
 
 interface QAMessage {
@@ -41,7 +42,7 @@ export default function SantaQA({
     }
     loadQA()
 
-    const channel = supabase
+    return openLiveChannel(supabase, () => supabase
       .channel(`santa_qa:${groupId}`)
       .on(
         'postgres_changes',
@@ -55,11 +56,7 @@ export default function SantaQA({
           loadQA() // re-fetch on change (RLS ensures we only see our own questions/answers)
         }
       )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
+    )
   }, [groupId])
 
   async function askQuestion(e: React.FormEvent) {
