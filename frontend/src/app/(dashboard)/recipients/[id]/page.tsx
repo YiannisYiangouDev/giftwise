@@ -151,14 +151,16 @@ export default async function RecipientDetailPage({ params }: { params: Promise<
         )}
       </div>
 
-      {/* AI Gift Suggestions */}
-      <AiGiftSuggestions
-        relationship={recipient.relationship}
-        notes={recipient.notes}
-        budgetMin={recipient.budget_min}
-        budgetMax={recipient.budget_max}
-        birthday={recipient.birthday}
-      />
+      {/* AI Gift Suggestions: only when the server has a key, otherwise the button can only fail */}
+      {process.env.GEMINI_API_KEY && (
+        <AiGiftSuggestions
+          relationship={recipient.relationship}
+          notes={recipient.notes}
+          budgetMin={recipient.budget_min}
+          budgetMax={recipient.budget_max}
+          birthday={recipient.birthday}
+        />
+      )}
     </div>
   )
 }

@@ -44,6 +44,11 @@ export default function SettingsPage() {
   }, [])
 
   async function handleTogglePush() {
+    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !pushAlerts) {
+      toast("Notifications aren't set up for GiftWise yet.", 'error')
+      return
+    }
+
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
       toast('This browser does not support push notifications.', 'error')
       return

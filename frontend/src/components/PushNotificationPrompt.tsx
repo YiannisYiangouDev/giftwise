@@ -19,6 +19,9 @@ export default function PushNotificationPrompt() {
   const [subscribedSuccess, setSubscribedSuccess] = useState(false)
 
   useEffect(() => {
+    // Without a key the button can't do anything, so don't offer it.
+    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return
+
     // Check if push notifications are supported and permission is 'default'
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       return
