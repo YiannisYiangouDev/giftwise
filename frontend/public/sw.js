@@ -1,11 +1,12 @@
 // GiftWise Service Worker — PWA offline + push notifications
-// Next.js 16 compatible. Cache strategy: stale-while-revalidate for pages, cache-first for assets.
+// Pages always come from the network; only static assets are cached.
 
-const CACHE_NAME = 'giftwise-v4'
+// When this file changes, raise the number here and in src/components/providers.tsx (Cloudflare caches this file).
+const CACHE_NAME = 'giftwise-v5'
 
 // Critical assets to precache on install
+// Never add pages: /login redirects when signed in, and Safari refuses to show a redirected copy.
 const PRECACHE = [
-  '/login',
   '/manifest.webmanifest',
   '/web-app-manifest-192x192.png',
   '/web-app-manifest-512x512.png'
@@ -18,7 +19,7 @@ self.addEventListener('install', (e) => {
       return Promise.allSettled(
         PRECACHE.map((url) =>
           fetch(url).then((response) => {
-            if (response.ok) {
+            if (response.ok && !response.redirected) {
               return cache.put(url, response)
             }
           }).catch((err) => {
@@ -41,6 +42,17 @@ self.addEventListener('activate', (e) => {
   self.clients.claim()
 })
 
+// Shown when a page can't be loaded. Self-contained, so it works without any cached files.
+const offlinePage = () => new Response(`<!doctype html><html lang="el"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>GiftWise</title>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;font-family:system-ui,sans-serif;background:#fbfbfa;color:#333">
+<div style="padding:24px"><h1 style="font-weight:500">GiftWise</h1>
+<p>Δεν υπάρχει σύνδεση στο internet.</p><p style="color:#777">There is no internet connection.</p>
+<button onclick="location.reload()" style="margin-top:12px;padding:14px 22px;border:0;border-radius:12px;background:#8a6d45;color:#fff;font-size:16px">Δοκίμασε ξανά · Try again</button></div></body></html>`,
+  { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 // ── Fetch ──
 self.addEventListener('fetch', (e) => {
   // Skip non-GET requests
@@ -61,15 +73,12 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
-  // For navigation requests (full page reloads), serve from network, fallback to cache/offline
+  // Pages come from the network. An iPhone often drops the first request when the app wakes up, so try twice.
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetch(e.request).catch(() =>
-        caches.match('/login').then(r => r || new Response('Offline — GiftWise', {
-          status: 200,
-          headers: { 'Content-Type': 'text/html' },
-        }))
-      )
+      fetch(e.request)
+        .catch(() => wait(800).then(() => fetch(e.request)))
+        .catch(offlinePage)
     )
     return
   }
@@ -83,7 +92,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       caches.match(e.request).then((cached) =>
         cached || fetch(e.request).then((response) => {
-          if (response.ok) {
+          if (response.ok && !response.redirected) {
             const clone = response.clone()
             caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone))
           }
