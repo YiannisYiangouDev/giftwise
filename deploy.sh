@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Deploys the committed code (HEAD) to the live GiftWise server.
 #
-#   GIFTWISE_BUILDER=<ssh host> GIFTWISE_VPS=<ssh host> ./deploy.sh
+#   GIFTWISE_VPS=<ssh host> ./deploy.sh
 #   GIFTWISE_VPS=<ssh host> ./deploy.sh --rollback     # back to the previous version
 #
-# The app is compiled on the builder, never on the VPS: a build there exhausts its memory
-# and slows every site on it. The live .env is only read, and only its public values leave the VPS.
+# Everything happens on the VPS. It is small and shared with other sites, so the build gets one CPU
+# and a hard memory limit (GIFTWISE_BUILD_MB), and doesn't start unless that much memory is free.
+# If the build hits the limit, only the build stops. The live .env is only read, never written.
 set -euo pipefail
 
 LIVE_DIR=/var/www/giftwise
@@ -42,8 +43,8 @@ elif [ $# -gt 0 ]; then
   echo "Unknown option: $1"; exit 2
 fi
 
-: "${GIFTWISE_BUILDER:?Set GIFTWISE_BUILDER to the SSH host that compiles the app}"
-builder() { "${SSH[@]}" "$GIFTWISE_BUILDER" "$@"; }
+BUILD_MB=${GIFTWISE_BUILD_MB:-2600}
+[[ "$BUILD_MB" =~ ^[0-9]+$ ]] || { echo "GIFTWISE_BUILD_MB must be a number of megabytes."; exit 2; }
 
 cd "$(git rev-parse --show-toplevel)"
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
@@ -55,30 +56,31 @@ echo "Deploying $SHA ($(git log -1 --format=%s))"
 busy=$(vps 'pgrep -f "[d]ocker compose .*(build|up)|[d]ocker build|[n]ext build" || true')
 [ -z "$busy" ] || { echo "Another build or deployment is running on the VPS. Stop it first."; exit 1; }
 
-DIR=$(builder 'mktemp -d /tmp/giftwise-build.XXXXXX')
-case "$DIR" in /tmp/giftwise-build.??????) ;; *) echo "Unexpected build folder: $DIR"; exit 1;; esac
-cleanup() {
-  builder "docker rm -f $NAME >/dev/null 2>&1; docker rmi $IMAGE:$SHA >/dev/null 2>&1; rm -rf '$DIR'" || true
-}
-trap cleanup EXIT
+free_mb=$(vps "awk '/^MemAvailable:/{print int(\$2/1024)}' /proc/meminfo")
+if [ "$free_mb" -lt $((BUILD_MB + 200)) ]; then
+  echo "Not enough free memory on the VPS: $free_mb MB free, $((BUILD_MB + 200)) MB needed. Nothing was changed."; exit 1
+fi
 
-echo "1/4 Copying the source to the builder"
-git archive HEAD frontend Dockerfile.release | builder "tar xf - -C '$DIR'"
-vps "grep -E '^NEXT_PUBLIC_(SUPABASE_URL|SUPABASE_ANON_KEY|APP_URL)=' $LIVE_DIR/.env" | tr -d '\r"' \
-  | builder "umask 077; cat > '$DIR/build.env'; [ \$(wc -l < '$DIR/build.env') -eq 3 ]" \
+DIR=$(vps 'mktemp -d /var/tmp/giftwise-build.XXXXXX')
+case "$DIR" in /var/tmp/giftwise-build.??????) ;; *) echo "Unexpected build folder: $DIR"; exit 1;; esac
+cleanup() { vps "docker rm -f $NAME >/dev/null 2>&1; rm -rf '$DIR'" || true; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+echo "1/3 Copying the source"
+git -c core.autocrlf=false archive HEAD frontend Dockerfile.release | vps "tar xf - -C '$DIR'"
+vps "umask 077; grep -E '^NEXT_PUBLIC_(SUPABASE_URL|SUPABASE_ANON_KEY|APP_URL)=' $LIVE_DIR/.env | tr -d '\r\"' > '$DIR/build.env'; [ \$(wc -l < '$DIR/build.env') -eq 3 ]" \
   || { echo "Could not read the 3 public settings from the live .env"; exit 1; }
 
-echo "2/4 Compiling and packaging (a few minutes)"
-builder "docker run --name $NAME --cpus=6 --memory=5g -e NEXT_TELEMETRY_DISABLED=1 --env-file '$DIR/build.env' \
+echo "2/3 Compiling and packaging (several minutes)"
+vps "docker run --name $NAME --cpus=1 --cpu-shares=128 --memory=${BUILD_MB}m --memory-swap=${BUILD_MB}m --oom-score-adj=1000 \
+  -e NEXT_TELEMETRY_DISABLED=1 --env-file '$DIR/build.env' \
   -v '$DIR/frontend:/app' -w /app node:20-alpine sh -c 'npm ci --no-audit --no-fund && npm run build' >'$DIR/build.log' 2>&1 \
-  || { tail -40 '$DIR/build.log'; exit 1; }
+  || { tail -40 '$DIR/build.log'; echo 'The build failed. The live site was not changed.'; exit 1; }
   printf 'node_modules\nsrc\n' > '$DIR/frontend/.dockerignore'
   docker build -q -f '$DIR/Dockerfile.release' -t $IMAGE:$SHA '$DIR/frontend' >/dev/null"
 
-echo "3/4 Sending it to the VPS"
-builder "docker save $IMAGE:$SHA | gzip -1" | vps 'gunzip | docker load >/dev/null'
-
-echo "4/4 Switching the live site"
+echo "3/3 Switching the live site"
 vps bash -s <<REMOTE
 set -eu
 $START_AND_CHECK
