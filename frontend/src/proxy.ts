@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 // Simple in-memory rate limiter (per-IP, sliding window)
 const rateMap = new Map<string, number[]>()
 const RATE_WINDOW_MS = 60_000   // 1 minute
-const RATE_MAX = 120             // raised from 20 to allow normal asset/page loads
-const AUTH_RATE_MAX = 10         // raised from 5 for less intrusive auth rate limiting
+const RATE_MAX = 600             // a whole family can share one IP, and each page makes several requests
+const AUTH_RATE_MAX = 10         // account deletion; counted separately from normal browsing
 
 function isRateLimited(ip: string, isAuth: boolean): boolean {
   const now = Date.now()
@@ -66,12 +66,14 @@ export async function proxy(request: NextRequest) {
 
   // Rate limit check
   const ip = request.headers.get('cf-connecting-ip')?.trim() ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
-  const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/api/account')
-  
-  if (isRateLimited(ip, isAuthRoute)) {
+  // Passwords are checked by Supabase, which has its own limits, so /login is an ordinary page here.
+  const isAuthRoute = pathname.startsWith('/api/account')
+  const rateKey = isAuthRoute ? `account:${ip}` : ip
+
+  if (isRateLimited(rateKey, isAuthRoute)) {
     return new NextResponse('Too many requests. Please try again later.', { status: 429 })
   }
-  trackRequest(ip)
+  trackRequest(rateKey)
 
   let supabaseResponse = NextResponse.next({ request })
 

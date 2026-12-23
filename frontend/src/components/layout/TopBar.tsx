@@ -102,7 +102,7 @@ export default function TopBar({ onToggleSidebar }: TopBarProps) {
           className="ml-1 flex items-center justify-center transition-all duration-300"
           title="My Profile">
           {avatarUrl ? (
-            <Image src={avatarUrl} alt="User Avatar" width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-brand-200/50 dark:ring-brand-700/30 hover:scale-105 transition-transform" />
+            <Image src={avatarUrl} alt="User Avatar" unoptimized width={32} height={32} className="w-8 h-8 rounded-full object-cover ring-2 ring-brand-200/50 dark:ring-brand-700/30 hover:scale-105 transition-transform" />
           ) : (
             <div className="avatar-sm avatar-gold hover:ring-brand-400/50 text-[11px]">{userInitial || '?'}</div>
           )}
