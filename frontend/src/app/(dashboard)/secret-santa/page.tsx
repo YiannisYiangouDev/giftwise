@@ -18,7 +18,7 @@ export default async function SecretSantaPage() {
 
   const { data: groups } = await supabase
     .from('secret_santa_groups')
-    .select('*, secret_santa_participants(count)')
+    .select('*, secret_santa_participants(id)')
     .or(`creator_id.eq.${user!.id}`)
     .order('created_at', { ascending: false })
 
@@ -53,7 +53,7 @@ export default async function SecretSantaPage() {
 
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="text-[11px] text-gray-400 flex items-center gap-1">
-                  <Users size={11} /> {g.secret_santa_participants?.[0]?.count ?? 0} participants
+                  <Users size={11} /> {g.secret_santa_participants?.length ?? 0} participants
                 </span>
                 {g.budget && <span className="text-[11px] text-gray-400">€{g.budget}</span>}
                 {days !== null && (
