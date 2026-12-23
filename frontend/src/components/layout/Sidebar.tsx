@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/context/LanguageContext'
 import { TranslationKeys } from '@/locales/en'
+import { inChristmasGroup } from '@/lib/christmas-group'
 import GiftWiseLogo from '@/components/GiftWiseLogo'
 import SafeImage from '@/components/SafeImage'
 
@@ -39,6 +40,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
   const [displayName, setDisplayName] = useState('')
   const [avatar, setAvatar] = useState('')
   const [isStandalone, setIsStandalone] = useState(true)
+  const [christmas, setChristmas] = useState(true)
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -50,6 +52,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         setUserEmail(user.email ?? '')
+        setChristmas(inChristmasGroup(user))
         const meta = user.user_metadata || {}
         const name = meta.full_name || user.email?.split('@')[0] || ''
         setDisplayName(name)
@@ -78,7 +81,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
       : 'text-gray-400 dark:text-gray-600 group-hover:text-gray-600 dark:group-hover:text-gray-400'
   )
 
-  const links = nav.map(item => (
+  const links = nav.filter(n => christmas || n.href !== '/christmas-2026').map(item => (
     <Link key={item.href} href={item.href} className={linkClasses(item.href)}>
       {isActive(item.href) && (
         <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-brand-500 rounded-r-full" />

@@ -2,8 +2,9 @@ import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { toPublic, validateGift, displayNameOf, tableClient, SHARES_TABLE, type Member, type XmasItem, type XmasShare } from '@/lib/christmas26'
+import { inChristmasGroup } from '@/lib/christmas-group'
 import { newWishNotification } from '@/lib/new-wish-jokes'
-import { sendPushToEveryoneExcept } from '@/lib/push-helper'
+import { sendPushToChristmasGroup } from '@/lib/push-helper'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,9 +23,10 @@ export async function GET() {
   ])
   if (error || sharesError) return NextResponse.json({ error: 'Database error' }, { status: 500 })
 
-  const items = ((data ?? []) as XmasItem[]).map(r => toPublic(r, user.id, (shares ?? []) as XmasShare[]))
+  const out = new Set((users.data?.users ?? []).filter(u => !inChristmasGroup(u)).map(u => u.id))
+  const items = ((data ?? []) as XmasItem[]).filter(r => !out.has(r.user_id)).map(r => toPublic(r, user.id, (shares ?? []) as XmasShare[]))
   // Without the list of people the page still works; it then shows only people who have gifts.
-  const members: Member[] = (users.data?.users ?? []).map(u => {
+  const members: Member[] = (users.data?.users ?? []).filter(inChristmasGroup).map(u => {
     const name = u.user_metadata?.full_name
     return { id: u.id, name: typeof name === 'string' ? name.trim().slice(0, 80) : '' }
   })
@@ -40,7 +42,7 @@ async function announceWish(item: XmasItem & { created_at: string }) {
   if (error) return
   const since = Date.parse(item.created_at) - QUIET_MS
   const recent = (data as { id: string; created_at: string }[]).some(r => r.id !== item.id && Date.parse(r.created_at) > since)
-  if (!recent) await sendPushToEveryoneExcept(item.user_id, newWishNotification(item.owner_name, item.user_id))
+  if (!recent) await sendPushToChristmasGroup(item.user_id, newWishNotification(item.owner_name, item.user_id))
 }
 
 /** Add a gift to the caller's own list. */

@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { inChristmasGroup } from '@/lib/christmas-group'
 
 // Simple in-memory rate limiter (per-IP, sliding window)
 const rateMap = new Map<string, number[]>()
@@ -115,6 +116,15 @@ export async function proxy(request: NextRequest) {
     } else if (pathname !== '/christmas-2026' && !pathname.includes('.')) {
       return NextResponse.redirect(new URL('/christmas-2026', request.url))
     }
+  }
+
+  // Someone an admin took out of the Christmas group can't open or use any of it.
+  // (With a temporary password they still need the page above to choose their own.)
+  if (user && user.app_metadata?.must_change_password !== true && !inChristmasGroup(user)) {
+    if (pathname.startsWith('/api/christmas-2026')) {
+      return NextResponse.json({ error: 'Not in the Christmas group' }, { status: 403 })
+    }
+    if (pathname.startsWith('/christmas-2026')) return NextResponse.redirect(new URL('/', request.url))
   }
 
   if (user && pathname === '/login') {

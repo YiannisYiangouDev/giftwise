@@ -1,6 +1,7 @@
 import { getAdminStatus, isEnvAdmin } from '@/lib/admin-auth'
 import { redirect } from 'next/navigation'
 import { Users, Gift, TrendingDown, Shield, Activity, Server, Clock } from 'lucide-react'
+import { inChristmasGroup } from '@/lib/christmas-group'
 import AdminInviteForm from './AdminInviteForm'
 import AdminJobsTrigger from './AdminJobsTrigger'
 import AdminMembers, { type Member } from './AdminMembers'
@@ -60,6 +61,7 @@ export default async function AdminPage() {
           ? new Date(u.last_sign_in_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Nicosia' })
           : null,
         mustChange: u.app_metadata?.must_change_password === true,
+        inChristmas: inChristmasGroup(u),
         canReset: u.id !== user.id && !adminIds.has(u.id) && !isEnvAdmin(u.email),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'el'))

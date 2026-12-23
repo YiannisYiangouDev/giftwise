@@ -1,4 +1,5 @@
 import webpush from 'web-push'
+import { inChristmasGroup } from '@/lib/christmas-group'
 import { tableClient } from '@/lib/christmas26'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { parseSubscription } from '@/lib/push-endpoint'
@@ -55,12 +56,18 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
   }
 }
 
-/** Sends to everyone who turned notifications on, except one person. Never throws. */
-export async function sendPushToEveryoneExcept(userId: string, payload: PushPayload): Promise<number> {
+/** Sends to the Christmas group, except the person who did something. Never throws. */
+export async function sendPushToChristmasGroup(exceptUserId: string, payload: PushPayload): Promise<number> {
   if (!publicKey || !privateKey) return 0
   try {
-    const { data } = await tableClient(getAdminClient(), 'push_subscriptions').select('id, subscription').neq('user_id', userId)
-    return await send((data ?? []) as SubscriptionRow[], payload)
+    const admin = getAdminClient()
+    const [{ data }, users] = await Promise.all([
+      tableClient(admin, 'push_subscriptions').select('id, user_id, subscription').neq('user_id', exceptUserId),
+      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    ])
+    if (users.error) throw users.error
+    const group = new Set(users.data.users.filter(inChristmasGroup).map(u => u.id))
+    return await send(((data ?? []) as (SubscriptionRow & { user_id: string })[]).filter(r => group.has(r.user_id)), payload)
   } catch (err) {
     console.error('[push] failed:', (err as Error).message)
     return 0

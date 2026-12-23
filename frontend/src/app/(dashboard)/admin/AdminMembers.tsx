@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { KeyRound, Copy, Check, Users } from 'lucide-react'
+import { KeyRound, Copy, Check, Users, TreePine } from 'lucide-react'
 
 export interface Member {
   id: string
@@ -9,6 +9,7 @@ export interface Member {
   lastSignIn: string | null
   mustChange: boolean
   canReset: boolean
+  inChristmas: boolean
 }
 
 export default function AdminMembers({ members }: { members: Member[] }) {
@@ -16,6 +17,33 @@ export default function AdminMembers({ members }: { members: Member[] }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [result, setResult] = useState<{ id: string; password?: string; error?: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  const [group, setGroup] = useState(() => new Set(members.filter(m => m.inChristmas).map(m => m.id)))
+  const [saving, setSaving] = useState<string | null>(null)
+  const [groupError, setGroupError] = useState<string | null>(null)
+
+  async function toggleGroup(id: string) {
+    const included = !group.has(id)
+    setSaving(id)
+    setGroupError(null)
+    try {
+      const res = await fetch('/api/admin/christmas-group', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: id, included }),
+      })
+      if (!res.ok) throw new Error()
+      setGroup(prev => {
+        const next = new Set(prev)
+        if (included) next.add(id)
+        else next.delete(id)
+        return next
+      })
+    } catch {
+      setGroupError(id)
+    } finally {
+      setSaving(null)
+    }
+  }
 
   async function reset(id: string) {
     setBusy(id)
@@ -49,6 +77,10 @@ export default function AdminMembers({ members }: { members: Member[] }) {
         <Users size={16} className="text-brand-500" />
         Members ({members.length})
       </h2>
+      <p className="text-xs text-gray-500">
+        The Christmas 2026 group has {group.size} {group.size === 1 ? 'person' : 'people'}. Anyone you take out can&apos;t see or use the
+        Christmas page, and the others don&apos;t see their list. Nothing is deleted, and gifts they already picked stay picked.
+      </p>
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
         {members.map(m => (
           <li key={m.id} className="py-3 space-y-2">
@@ -78,6 +110,15 @@ export default function AdminMembers({ members }: { members: Member[] }) {
                 </div>
               )}
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5"><TreePine size={13} /> Christmas 2026 group</span>
+              <button type="button" role="switch" aria-checked={group.has(m.id)} aria-label={`Christmas 2026 group: ${m.name}`}
+                onClick={() => toggleGroup(m.id)} disabled={saving !== null}
+                className={`lux-toggle flex-shrink-0 disabled:opacity-50 ${group.has(m.id) ? 'bg-brand-500' : 'bg-gray-200 dark:bg-gray-700'}`}>
+                <span className={`lux-toggle-dot ${group.has(m.id) ? 'left-[22px]' : 'left-0.5'}`} />
+              </button>
+            </div>
+            {groupError === m.id && <p role="alert" className="text-xs text-red-500">Could not save. Please try again.</p>}
             {confirming === m.id && (
               <p className="text-xs text-gray-500">Their current password will stop working straight away.</p>
             )}

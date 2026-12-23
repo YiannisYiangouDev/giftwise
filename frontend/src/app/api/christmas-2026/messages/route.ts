@@ -2,7 +2,7 @@ import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { displayNameOf, tableClient } from '@/lib/christmas26'
-import { sendPushToEveryoneExcept } from '@/lib/push-helper'
+import { sendPushToChristmasGroup } from '@/lib/push-helper'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     .single()
   if (error) return NextResponse.json({ error: 'Insert failed' }, { status: 500 })
   // After the reply, so posting never waits for the push services.
-  after(() => sendPushToEveryoneExcept(user.id, {
+  after(() => sendPushToChristmasGroup(user.id, {
     title: '🎄 Χριστούγεννα 2026',
     body: `${displayNameOf(user)}: ${text.length > 140 ? `${text.slice(0, 139)}…` : text}`,
     url: '/christmas-2026',

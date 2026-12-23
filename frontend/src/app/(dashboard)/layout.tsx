@@ -6,6 +6,7 @@ import ProgressBar from '@/components/ProgressBar'
 import CommandPalette from '@/components/CommandPalette'
 import Footer from '@/components/layout/Footer'
 import { createClient } from '@/lib/supabase/client'
+import { inChristmasGroup } from '@/lib/christmas-group'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -27,7 +28,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         { id: 'home', label: 'Dashboard', href: '/', icon: '🏠', group: 'Pages' },
         { id: 'recipients-page', label: 'Recipients', href: '/recipients', icon: '👥', group: 'Pages' },
         { id: 'wishlists-page', label: 'Wishlists', href: '/wishlists', icon: '🎀', group: 'Pages' },
-        { id: 'xmas-page', label: 'Christmas 2026', href: '/christmas-2026', icon: '🎄', group: 'Pages' },
+        ...(inChristmasGroup(user) ? [{ id: 'xmas-page', label: 'Christmas 2026', href: '/christmas-2026', icon: '🎄', group: 'Pages' }] : []),
         { id: 'tracker-page', label: 'Price Tracker', href: '/tracker', icon: '📊', group: 'Pages' },
         { id: 'santa-page', label: 'Secret Santa', href: '/secret-santa', icon: '🎅', group: 'Pages' },
         { id: 'settings-page', label: 'Settings', href: '/settings', icon: '⚙️', group: 'Pages' },
