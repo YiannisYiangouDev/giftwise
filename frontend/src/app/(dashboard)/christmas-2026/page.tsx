@@ -1,10 +1,11 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, ShoppingBag } from 'lucide-react'
+import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, ShoppingBag, Smartphone } from 'lucide-react'
 import { clsx } from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/components/Toast'
+import { SHOW_INSTALL_EVENT } from '@/components/PWAInstallPrompt'
 import type { PublicItem } from '@/lib/christmas26'
 
 interface Me { id: string; name: string; mustChange: boolean }
@@ -44,6 +45,7 @@ export default function Christmas2026Page() {
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState('')
   const [filling, setFilling] = useState(false)
+  const [canInstall, setCanInstall] = useState(false)
   // password-change card state
   const [pw, setPw] = useState('')
   const [pwName, setPwName] = useState('')
@@ -61,6 +63,12 @@ export default function Christmas2026Page() {
       })
       setPwName((typeof meta.full_name === 'string' && meta.full_name) || '')
     })
+  }, [])
+
+  useEffect(() => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches
+      || (navigator as Navigator & { standalone?: boolean }).standalone === true
+    setCanInstall(!standalone)
   }, [])
 
   const load = useCallback(async () => {
@@ -249,6 +257,12 @@ export default function Christmas2026Page() {
           <h1 className="text-2xl sm:text-3xl font-normal tracking-wide text-gray-900 dark:text-white serif-heading">{t('xmas_title')}</h1>
         </div>
         <p className="text-gray-400 dark:text-gray-500 text-sm">{t('xmas_subtitle')}</p>
+        {canInstall && (
+          <button type="button" onClick={() => window.dispatchEvent(new Event(SHOW_INSTALL_EVENT))}
+            className="inline-flex items-center gap-1.5 py-2.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
+            <Smartphone size={14} /> {t('install_link')}
+          </button>
+        )}
       </div>
 
       {/* Family board */}

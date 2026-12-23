@@ -1,7 +1,7 @@
 // GiftWise Service Worker — PWA offline + push notifications
 // Next.js 16 compatible. Cache strategy: stale-while-revalidate for pages, cache-first for assets.
 
-const CACHE_NAME = 'giftwise-v3'
+const CACHE_NAME = 'giftwise-v4'
 
 // Critical assets to precache on install
 const PRECACHE = [

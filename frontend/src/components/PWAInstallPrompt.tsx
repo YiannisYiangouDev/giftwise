@@ -1,7 +1,12 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { Download, X, Share, PlusSquare, WifiOff, Wifi, Sparkles, Check } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { Download, X, Share, PlusSquare, WifiOff, Wifi, Sparkles, Check, MoreVertical } from 'lucide-react'
+import { useLanguage } from '@/context/LanguageContext'
 import GiftWiseLogo from '@/components/GiftWiseLogo'
+
+/** Dispatch on window to open the install dialog or steps, even after the banner was dismissed. */
+export const SHOW_INSTALL_EVENT = 'giftwise:show-install'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -9,12 +14,15 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export default function PWAInstallPrompt() {
+  const { t } = useLanguage()
+  const pathname = usePathname()
+  // The login page must stay uncluttered. The Christmas page has its own link, and hosts the first-login password form.
+  const bannerAllowed = !pathname.startsWith('/login') && !pathname.startsWith('/christmas-2026')
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [isInstallable, setIsInstallable] = useState(false)
   const [isIOS, setIsIOS] = useState(false)
   const [isStandalone, setIsStandalone] = useState(false)
   const [showBanner, setShowBanner] = useState(false)
-  const [showIOSGuide, setShowIOSGuide] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
   const [isOffline, setIsOffline] = useState(false)
   const [showOfflineNotice, setShowOfflineNotice] = useState(false)
   const [installedSuccess, setInstalledSuccess] = useState(false)
@@ -65,7 +73,6 @@ export default function PWAInstallPrompt() {
       e.preventDefault()
       const promptEvent = e as BeforeInstallPromptEvent
       setDeferredPrompt(promptEvent)
-      setIsInstallable(true)
       if (!isDismissedRecently) {
         setShowBanner(true)
       }
@@ -75,7 +82,6 @@ export default function PWAInstallPrompt() {
 
     // 5. App installed listener
     const handleAppInstalled = () => {
-      setIsInstallable(false)
       setShowBanner(false)
       setDeferredPrompt(null)
       setInstalledSuccess(true)
@@ -100,12 +106,10 @@ export default function PWAInstallPrompt() {
   }, [isStandalone])
 
   const handleInstallClick = async () => {
-    if (isIOS) {
-      setShowIOSGuide(true)
+    if (isIOS || !deferredPrompt) {
+      setShowGuide(true)
       return
     }
-
-    if (!deferredPrompt) return
 
     try {
       await deferredPrompt.prompt()
@@ -119,9 +123,25 @@ export default function PWAInstallPrompt() {
     }
   }
 
+  useEffect(() => {
+    const open = () => { void handleInstallClick() }
+    window.addEventListener(SHOW_INSTALL_EVENT, open)
+    return () => window.removeEventListener(SHOW_INSTALL_EVENT, open)
+  })
+
+  const steps = isIOS
+    ? [
+        { icon: Share, title: t('install_ios_1'), desc: t('install_ios_1_desc') },
+        { icon: PlusSquare, title: t('install_ios_2'), desc: t('install_ios_2_desc') },
+      ]
+    : [
+        { icon: MoreVertical, title: t('install_android_1'), desc: t('install_android_1_desc') },
+        { icon: PlusSquare, title: t('install_android_2'), desc: t('install_android_2_desc') },
+      ]
+
   const handleDismiss = () => {
     setShowBanner(false)
-    setShowIOSGuide(false)
+    setShowGuide(false)
     localStorage.setItem('giftwise_pwa_dismissed', Date.now().toString())
   }
 
@@ -136,9 +156,9 @@ export default function PWAInstallPrompt() {
         }`}>
           {isOffline ? <WifiOff size={18} className="animate-pulse text-amber-400" /> : <Wifi size={18} className="text-emerald-400" />}
           <div className="text-xs">
-            <p className="font-semibold">{isOffline ? 'Offline Mode Active' : 'Back Online'}</p>
+            <p className="font-semibold">{isOffline ? t('install_offline') : t('install_online')}</p>
             <p className="text-[11px] opacity-80">
-              {isOffline ? 'Viewing cached family wishlists' : 'Connected to live updates'}
+              {isOffline ? t('install_offline_desc') : t('install_online_desc')}
             </p>
           </div>
         </div>
@@ -151,14 +171,14 @@ export default function PWAInstallPrompt() {
             <Check size={18} />
           </div>
           <div className="text-xs">
-            <p className="font-semibold">GiftWise App Installed!</p>
-            <p className="text-[11px] text-gray-300">Access your wishlists right from your home screen.</p>
+            <p className="font-semibold">{t('install_done')}</p>
+            <p className="text-[11px] text-gray-300">{t('install_done_desc')}</p>
           </div>
         </div>
       )}
 
       {/* Bottom PWA Install Banner */}
-      {showBanner && !isStandalone && (
+      {showBanner && !isStandalone && bannerAllowed && (
         <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="bg-white/95 dark:bg-gray-900/95 border border-lux-gold/30 dark:border-lux-gold/20 shadow-2xl rounded-2xl p-4 backdrop-blur-md relative overflow-hidden">
             {/* Ambient Gold Glow */}
@@ -167,7 +187,7 @@ export default function PWAInstallPrompt() {
             <button
               onClick={handleDismiss}
               className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg transition"
-              aria-label="Dismiss banner"
+              aria-label={t('install_close')}
             >
               <X size={16} />
             </button>
@@ -179,11 +199,11 @@ export default function PWAInstallPrompt() {
 
               <div className="flex-1 min-w-0 pr-4">
                 <div className="flex items-center gap-1.5 mb-0.5">
-                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Install GiftWise</h4>
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t('install_title')}</h4>
                   <Sparkles size={12} className="text-lux-gold" />
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400 leading-snug">
-                  Get fast home screen access, instant price drop alerts & full offline support.
+                  {t('install_desc')}
                 </p>
 
                 <div className="mt-3 flex items-center gap-2">
@@ -192,14 +212,14 @@ export default function PWAInstallPrompt() {
                     className="btn-primary !py-1.5 !px-3.5 !text-xs shadow-md shadow-brand-500/20"
                   >
                     <Download size={14} />
-                    {isIOS ? 'Install on iPhone' : 'Add to Home Screen'}
+                    {isIOS ? t('install_show_steps') : t('install_button')}
                   </button>
 
                   <button
                     onClick={handleDismiss}
                     className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 font-medium px-2 py-1 transition"
                   >
-                    Not now
+                    {t('install_not_now')}
                   </button>
                 </div>
               </div>
@@ -208,12 +228,13 @@ export default function PWAInstallPrompt() {
         </div>
       )}
 
-      {/* iOS Installation Instructions Modal */}
-      {showIOSGuide && (
+      {/* Installation steps */}
+      {showGuide && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-3xl p-6 max-w-md w-full shadow-2xl relative">
             <button
-              onClick={() => setShowIOSGuide(false)}
+              onClick={() => setShowGuide(false)}
+              aria-label={t('install_close')}
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg transition"
             >
               <X size={18} />
@@ -224,39 +245,31 @@ export default function PWAInstallPrompt() {
                 <GiftWiseLogo size={32} variant="icon" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">Install on Safari (iOS)</h3>
-                <p className="text-xs text-gray-500">Add GiftWise to your home screen in 2 quick steps:</p>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">{t('install_guide_title')}</h3>
+                <p className="text-xs text-gray-500">{t('install_guide_desc')}</p>
               </div>
             </div>
 
-            <div className="space-y-3 my-5 text-xs text-gray-600 dark:text-gray-300">
-              <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-                  <Share size={18} />
+            <div className="space-y-3 my-5 text-sm text-gray-600 dark:text-gray-300">
+              {steps.map(step => (
+                <div key={step.title} className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800">
+                  <div className="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0">
+                    <step.icon size={18} />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-800 dark:text-gray-200">{step.title}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{step.desc}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-semibold text-gray-800 dark:text-gray-200">1. Tap the Share button</p>
-                  <p className="text-[11px] text-gray-400">Located in the bottom Safari toolbar.</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-800">
-                <div className="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0">
-                  <PlusSquare size={18} />
-                </div>
-                <div>
-                  <p className="font-semibold text-gray-800 dark:text-gray-200">2. Select &apos;Add to Home Screen&apos;</p>
-                  <p className="text-[11px] text-gray-400">Scroll down the share menu list and tap Add.</p>
-                </div>
-              </div>
+              ))}
             </div>
 
             <div className="flex justify-end">
               <button
-                onClick={() => setShowIOSGuide(false)}
+                onClick={() => setShowGuide(false)}
                 className="btn-secondary !py-2 !px-4 !text-xs"
               >
-                Got it
+                {t('install_close')}
               </button>
             </div>
           </div>

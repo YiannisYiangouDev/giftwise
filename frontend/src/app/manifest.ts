@@ -42,6 +42,13 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
+        name: 'Christmas 2026',
+        short_name: 'Christmas',
+        description: 'Family Christmas wishlists',
+        url: '/christmas-2026',
+        icons: [{ src: '/web-app-manifest-192x192.png', sizes: '192x192' }]
+      },
+      {
         name: 'Wishlists',
         short_name: 'Wishlists',
         description: 'View family gift wishlists',
