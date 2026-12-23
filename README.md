@@ -65,6 +65,19 @@ giftwise/
 ## Database
 9 tables with Row Level Security: `recipients`, `wishlists`, `wishlist_items`, `price_history`, `tracked_stores`, `notifications`, `contributions`, `secret_santa_groups`, `secret_santa_participants`
 
+## How to deploy
+The live site runs in Docker on a small VPS. **Never build there**: it runs out of memory and slows every site on it. `deploy.sh` compiles the committed code on another machine with Docker, sends the finished image to the VPS, switches over and checks the site. If the new version doesn't answer, it restores the old one.
+
+```
+export GIFTWISE_VPS=<ssh host of the live server>
+export GIFTWISE_BUILDER=<ssh host that compiles the app>
+./deploy.sh              # deploy the current commit
+./deploy.sh --rollback   # go back to the previous version
+```
+
+- Apply new files in `supabase/migrations` before deploying. The script does not touch the database.
+- The live `.env` stays on the VPS and is never overwritten. If a `NEXT_PUBLIC_*` value changes, deploy again, because those are compiled in.
+
 ## Environment Variables
 
 ### Frontend (`frontend/.env.local`)
