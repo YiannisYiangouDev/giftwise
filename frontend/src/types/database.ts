@@ -81,11 +81,23 @@ export interface Database {
           claimed_by_name: string | null
           claimed_at: string | null
           purchased_at: string | null
+          share_open: boolean
           created_at: string
           updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['christmas_2026_items']['Row'], 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Database['public']['Tables']['christmas_2026_items']['Row'], 'image_url' | 'claimed_by' | 'claimed_by_name' | 'claimed_at' | 'purchased_at'>>
+        Insert: Omit<Database['public']['Tables']['christmas_2026_items']['Row'], 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Database['public']['Tables']['christmas_2026_items']['Row'], 'image_url' | 'claimed_by' | 'claimed_by_name' | 'claimed_at' | 'purchased_at' | 'share_open'>>
         Update: Partial<Database['public']['Tables']['christmas_2026_items']['Insert']>
+        Relationships: []
+      }
+      christmas_2026_shares: {
+        Row: {
+          item_id: string
+          user_id: string
+          user_name: string
+          created_at: string
+        }
+        Insert: Omit<Database['public']['Tables']['christmas_2026_shares']['Row'], 'created_at'>
+        Update: Partial<Database['public']['Tables']['christmas_2026_shares']['Insert']>
         Relationships: []
       }
       christmas_2026_messages: {

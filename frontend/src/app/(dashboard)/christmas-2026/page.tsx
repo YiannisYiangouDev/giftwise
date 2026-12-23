@@ -1,12 +1,13 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, ShoppingBag, Smartphone } from 'lucide-react'
+import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, ShoppingBag, Smartphone, Users } from 'lucide-react'
 import { clsx } from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/components/Toast'
 import { SHOW_INSTALL_EVENT } from '@/components/PWAInstallPrompt'
-import type { PublicItem } from '@/lib/christmas26'
+import { ChristmasBuyingList, shareOf } from '@/components/ChristmasBuyingList'
+import type { Member, PublicItem } from '@/lib/christmas26'
 
 interface Me { id: string; name: string; mustChange: boolean }
 
@@ -37,6 +38,8 @@ export default function Christmas2026Page() {
   const { toast } = useToast()
   const [me, setMe] = useState<Me | null>(null)
   const [items, setItems] = useState<PublicItem[]>([])
+  const [members, setMembers] = useState<Member[]>([])
+  const [onlyFree, setOnlyFree] = useState(false)
   const [messages, setMessages] = useState<{ id: string; user_id: string; author_name: string; body: string; created_at: string }[]>([])
   const [msgDraft, setMsgDraft] = useState('')
   const [loading, setLoading] = useState(true)
@@ -77,7 +80,11 @@ export default function Christmas2026Page() {
       fetch('/api/christmas-2026/items', { credentials: 'same-origin' }),
       fetch('/api/christmas-2026/messages', { credentials: 'same-origin' }),
     ])
-    if (itemsRes.ok) setItems((await itemsRes.json()).items ?? [])
+    if (itemsRes.ok) {
+      const d = await itemsRes.json()
+      setItems(d.items ?? [])
+      setMembers(d.members ?? [])
+    }
     if (msgRes.ok) setMessages((await msgRes.json()).messages ?? [])
     setLoading(false)
   }, [])
@@ -102,19 +109,21 @@ export default function Christmas2026Page() {
   useEffect(() => { if (me && !me.mustChange) load() }, [me, load])
 
   const groups = useMemo(() => {
-    const m = new Map<string, PublicItem[]>()
+    const m = new Map<string, { id: string; name: string; gifts: PublicItem[] }>()
     for (const it of items) {
-      const arr = m.get(it.user_id) ?? []
-      arr.push(it)
-      m.set(it.user_id, arr)
+      // The free-gifts view is about other people's lists; your own says nothing about claims.
+      if (onlyFree && (it.user_id === me?.id || it.claimed_by_name)) continue
+      const g = m.get(it.user_id) ?? { id: it.user_id, name: it.owner_name, gifts: [] }
+      g.gifts.push(it)
+      m.set(it.user_id, g)
     }
-    const entries = Array.from(m.entries())
-    if (me) {
-      const ownIdx = entries.findIndex(([, arr]) => arr[0].user_id === me.id)
-      if (ownIdx > 0) entries.unshift(entries.splice(ownIdx, 1)[0])
+    const people = Array.from(m.values())
+    if (!onlyFree) {
+      const empty = members.filter(p => !m.has(p.id)).sort((a, b) => a.name.localeCompare(b.name))
+      people.push(...empty.map(p => ({ ...p, gifts: [] })))
     }
-    return entries
-  }, [items, me])
+    return people.sort((a, b) => Number(b.id === me?.id) - Number(a.id === me?.id))
+  }, [items, members, me, onlyFree])
 
   async function submitForm(e: React.FormEvent) {
     e.preventDefault()
@@ -197,6 +206,12 @@ export default function Christmas2026Page() {
     const res = await fetch(`/api/christmas-2026/items/${id}/claim`, { method: undo ? 'DELETE' : 'POST', credentials: 'same-origin' })
     if (res.status === 409) toast(t('xmas_claimed_by'), 'error')
     if (res.ok || res.status === 409) load()
+  }
+
+  async function share(id: string, action: 'share' | 'join', undo: boolean) {
+    const res = await fetch(`/api/christmas-2026/items/${id}/${action}`, { method: undo ? 'DELETE' : 'POST', credentials: 'same-origin' })
+    if (res.status === 409) toast(t('xmas_share_changed'), 'error')
+    if (res.ok || res.status === 409 || res.status === 403) load()
   }
 
   async function changePassword(e: React.FormEvent) {
@@ -350,16 +365,25 @@ export default function Christmas2026Page() {
         </div>
       </form>
 
+      {!loading && <ChristmasBuyingList items={items} meId={me.id} onBought={markBought} />}
+
       {/* Groups by person */}
+      {!loading && (
+        <button type="button" onClick={() => setOnlyFree(v => !v)} aria-pressed={onlyFree}
+          className={clsx('inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border transition',
+            onlyFree ? 'bg-brand-500 border-brand-500 text-white' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300')}>
+          <Gift size={14} /> {onlyFree ? t('xmas_show_all') : t('xmas_only_free')}
+        </button>
+      )}
       {loading ? (
         <div className="flex justify-center py-16 text-gray-400"><TreePine className="animate-pulse" size={26} /></div>
       ) : groups.length === 0 ? (
-        <p className="text-center text-gray-400 py-12">{t('xmas_empty')}</p>
+        <p className="text-center text-gray-400 py-12">{onlyFree ? t('xmas_none_free') : t('xmas_empty')}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
-          {groups.map(([ownerId, arr]) => {
-            const owner = arr[0].owner_name
-            const isMine = me ? arr[0].user_id === me.id : false
+          {groups.map(({ id: ownerId, name, gifts: arr }) => {
+            const owner = name || t('xmas_no_name')
+            const isMine = ownerId === me.id
             return (
               <section key={ownerId} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 shadow-sm">
                 <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3 flex items-center gap-2">
@@ -369,6 +393,7 @@ export default function Christmas2026Page() {
                   {owner}
                   {isMine && <span className="text-[10px] uppercase tracking-wider text-brand-500 font-bold">· {t('xmas_yours')}</span>}
                 </h2>
+                {arr.length === 0 && <p className="text-xs text-gray-400">{isMine ? t('xmas_empty') : t('xmas_nothing_yet')}</p>}
                 <ul className="space-y-3">
                   {arr.map(it => (
                     <li key={it.id} className="border border-gray-50 dark:border-gray-800/60 rounded-xl p-3">
@@ -417,11 +442,29 @@ export default function Christmas2026Page() {
                                 className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/20 dark:text-green-400 transition">
                                 <Check size={12} /> {t('xmas_undo_claim')}
                               </button>}
+                              {!it.purchased && <button onClick={() => share(it.id, 'share', !!it.share_open)}
+                                className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 transition">
+                                <Users size={12} /> {it.share_open ? t('xmas_stop_sharing') : t('xmas_open_sharing')}
+                              </button>}
                               </>
                             ) : (
+                              <>
                               <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                                <Gift size={12} /> {t('xmas_claimed_by')} {it.claimed_by_name}{it.purchased && ` · ${t('xmas_bought')}`}
+                                <Gift size={12} className="flex-shrink-0" /> {t('xmas_claimed_by')} {it.claimed_by_name}{it.purchased && ` · ${t('xmas_bought')}`}
                               </span>
+                              {!it.purchased && (it.joined || it.share_open) && (
+                                <button onClick={() => share(it.id, 'join', !!it.joined)}
+                                  className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 transition">
+                                  <Users size={12} /> {it.joined ? t('xmas_leave') : t('xmas_join')}
+                                </button>
+                              )}
+                              </>
+                            )}
+                            {!!it.sharers?.length && (
+                              <p className="w-full text-right text-[11px] text-gray-400 break-words">
+                                {t('xmas_shared_by')}: {[it.claimed_by_name, ...it.sharers].join(', ')}
+                                {it.price_eur != null && ` · €${shareOf(it)!.toFixed(2)} ${t('xmas_each')}`}
+                              </p>
                             )}
                           </div>
                         )}

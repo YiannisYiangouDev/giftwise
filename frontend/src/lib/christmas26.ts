@@ -1,6 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export const TABLE = 'christmas_2026_items' as const
+export const SHARES_TABLE = 'christmas_2026_shares' as const
+
+export interface XmasShare { item_id: string; user_id: string; user_name: string; created_at: string }
+
+/** Everyone with an account, for the list of people. Names only, never emails. */
+export interface Member { id: string; name: string }
 
 export interface XmasItem {
   id: string
@@ -16,17 +22,24 @@ export interface XmasItem {
   claimed_by_name: string | null
   claimed_at: string | null
   purchased_at: string | null
+  share_open: boolean
 }
 
 /** What a client may ever receive. claim fields absent for own rows. */
-export type PublicItem = Omit<XmasItem, 'claimed_by' | 'claimed_by_name' | 'claimed_at' | 'purchased_at'> &
-  Partial<Pick<XmasItem, 'claimed_by' | 'claimed_by_name'>> & { purchased?: boolean }
+export type PublicItem = Omit<XmasItem, 'claimed_by' | 'claimed_by_name' | 'claimed_at' | 'purchased_at' | 'share_open'> &
+  Partial<Pick<XmasItem, 'claimed_by' | 'claimed_by_name' | 'share_open'>> & {
+    purchased?: boolean
+    /** Names of the people who joined the claimer. */
+    sharers?: string[]
+    /** The viewer is one of them. */
+    joined?: boolean
+  }
 
 /**
  * Server-side claim masking: the list OWNER never sees claim data at all —
  * not even that a gift is claimed. Everyone else sees claimed_by_name only.
  */
-export function toPublic(row: XmasItem, viewerId: string): PublicItem {
+export function toPublic(row: XmasItem, viewerId: string, shares: XmasShare[] = []): PublicItem {
   // Allow-list: columns like updated_at can reveal a claim, so never spread the row.
   const base = {
     id: row.id,
@@ -40,11 +53,15 @@ export function toPublic(row: XmasItem, viewerId: string): PublicItem {
     priority: row.priority,
   }
   if (row.user_id === viewerId) return base
+  const joined = row.claimed_by ? shares.filter(s => s.item_id === row.id) : []
   return {
     ...base,
     claimed_by: row.claimed_by === viewerId ? row.claimed_by : null,
     claimed_by_name: row.claimed_by ? row.claimed_by_name || '?' : null,
     purchased: !!row.claimed_by && !!row.purchased_at,
+    share_open: !!row.claimed_by && !!row.share_open,
+    sharers: joined.map(s => s.user_name),
+    joined: joined.some(s => s.user_id === viewerId),
   }
 }
 
