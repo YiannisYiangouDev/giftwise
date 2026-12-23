@@ -165,4 +165,11 @@ export const el: Record<TranslationKeys, string> = {
   xmas_board_placeholder: 'Πες κάτι στην οικογένεια…',
   xmas_board_send: 'Αποστολή',
   xmas_board_empty: 'Κανένα μήνυμα ακόμα. Πείτε γεια! 🎄',
+  xmas_fill_from_link: 'Συμπλήρωση από σύνδεσμο',
+  xmas_filling: 'Αναζήτηση…',
+  xmas_fill_failed: 'Δεν βρέθηκαν στοιχεία για αυτόν τον σύνδεσμο. Συμπλήρωσέ τα εσύ.',
+  xmas_remove_photo: 'Αφαίρεση φωτογραφίας',
+  xmas_mark_bought: 'Το αγόρασα',
+  xmas_bought: 'Αγοράστηκε',
+  xmas_undo_bought: 'Αγοράστηκε · αναίρεση',
 }

@@ -8,17 +8,19 @@ export interface XmasItem {
   owner_name: string
   product_name: string
   product_url: string | null
+  image_url: string | null
   price_eur: number | null
   note: string | null
   priority: 'low' | 'medium' | 'high'
   claimed_by: string | null
   claimed_by_name: string | null
   claimed_at: string | null
+  purchased_at: string | null
 }
 
 /** What a client may ever receive. claim fields absent for own rows. */
-export type PublicItem = Omit<XmasItem, 'claimed_by' | 'claimed_by_name' | 'claimed_at'> &
-  Partial<Pick<XmasItem, 'claimed_by' | 'claimed_by_name'>>
+export type PublicItem = Omit<XmasItem, 'claimed_by' | 'claimed_by_name' | 'claimed_at' | 'purchased_at'> &
+  Partial<Pick<XmasItem, 'claimed_by' | 'claimed_by_name'>> & { purchased?: boolean }
 
 /**
  * Server-side claim masking: the list OWNER never sees claim data at all —
@@ -32,6 +34,7 @@ export function toPublic(row: XmasItem, viewerId: string): PublicItem {
     owner_name: row.owner_name,
     product_name: row.product_name,
     product_url: row.product_url,
+    image_url: row.image_url ?? null,
     price_eur: row.price_eur,
     note: row.note,
     priority: row.priority,
@@ -41,6 +44,7 @@ export function toPublic(row: XmasItem, viewerId: string): PublicItem {
     ...base,
     claimed_by: row.claimed_by === viewerId ? row.claimed_by : null,
     claimed_by_name: row.claimed_by ? row.claimed_by_name || '?' : null,
+    purchased: !!row.claimed_by && !!row.purchased_at,
   }
 }
 
@@ -58,6 +62,7 @@ export interface ValidatedGift {
   errors: string[]
   name: string
   url: string | null
+  image: string | null
   price: number | null
   note: string | null
   priority: 'low' | 'medium' | 'high'
@@ -71,6 +76,8 @@ export function validateGift(body: unknown): ValidatedGift {
   if (name.length > 200) errors.push('product_name too long (max 200)')
   const url = sanitizeUrl(b.product_url)
   if (url === false) errors.push('product_url must be a valid http(s) link')
+  const image = sanitizeUrl(b.image_url)
+  if (image === false || (image && !image.startsWith('https://'))) errors.push('image_url must be a valid https link')
   let price: number | null = null
   if (b.price_eur !== null && b.price_eur !== undefined && b.price_eur !== '') {
     const n = Number(typeof b.price_eur === 'string' ? b.price_eur.trim().replace(',', '.') : b.price_eur)
@@ -79,7 +86,7 @@ export function validateGift(body: unknown): ValidatedGift {
   }
   const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 500) : null
   const priority = b.priority === 'low' || b.priority === 'medium' || b.priority === 'high' ? b.priority : 'medium'
-  return { errors, name, url: url || null, price, note, priority }
+  return { errors, name, url: url || null, image: image || null, price, note, priority }
 }
 
 export function displayNameOf(user: { email?: string; user_metadata?: Record<string, unknown> | null }): string {

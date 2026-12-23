@@ -73,16 +73,18 @@ export interface Database {
           owner_name: string
           product_name: string
           product_url: string | null
+          image_url: string | null
           price_eur: number | null
           note: string | null
           priority: 'low' | 'medium' | 'high'
           claimed_by: string | null
           claimed_by_name: string | null
           claimed_at: string | null
+          purchased_at: string | null
           created_at: string
           updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['christmas_2026_items']['Row'], 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Database['public']['Tables']['christmas_2026_items']['Row'], 'claimed_by' | 'claimed_by_name' | 'claimed_at'>>
+        Insert: Omit<Database['public']['Tables']['christmas_2026_items']['Row'], 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Database['public']['Tables']['christmas_2026_items']['Row'], 'image_url' | 'claimed_by' | 'claimed_by_name' | 'claimed_at' | 'purchased_at'>>
         Update: Partial<Database['public']['Tables']['christmas_2026_items']['Insert']>
         Relationships: []
       }

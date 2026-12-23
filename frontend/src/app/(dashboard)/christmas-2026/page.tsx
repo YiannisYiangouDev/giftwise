@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock } from 'lucide-react'
+import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, ShoppingBag } from 'lucide-react'
 import { clsx } from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/context/LanguageContext'
@@ -9,7 +9,7 @@ import type { PublicItem } from '@/lib/christmas26'
 
 interface Me { id: string; name: string; mustChange: boolean }
 
-const EMPTY_FORM = { product_name: '', product_url: '', price_eur: '', note: '', priority: 'medium' as 'low' | 'medium' | 'high' }
+const EMPTY_FORM = { product_name: '', product_url: '', image_url: '', price_eur: '', note: '', priority: 'medium' as 'low' | 'medium' | 'high' }
 
 function isValidLink(v: string): boolean {
   if (!v.trim()) return true
@@ -18,6 +18,17 @@ function isValidLink(v: string): boolean {
 
 const priorityDot: Record<string, string> = {
   low: 'bg-emerald-400', medium: 'bg-amber-400', high: 'bg-rose-400',
+}
+
+/** Plain <img>: loaded straight from the shop, so the server never has to resize it. Hidden if it fails. */
+function GiftPhoto({ src }: { src: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (failed === src) return null
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(src)}
+      className="w-14 h-14 rounded-lg object-contain bg-white border border-gray-100 dark:border-gray-800 flex-shrink-0" />
+  )
 }
 
 export default function Christmas2026Page() {
@@ -32,6 +43,7 @@ export default function Christmas2026Page() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState('')
+  const [filling, setFilling] = useState(false)
   // password-change card state
   const [pw, setPw] = useState('')
   const [pwName, setPwName] = useState('')
@@ -121,11 +133,47 @@ export default function Christmas2026Page() {
     }
   }
 
+  /** Fills only the fields that are still empty. */
+  async function fillFromLink() {
+    setFormError('')
+    if (!form.product_url.trim() || !isValidLink(form.product_url)) { setFormError(t('xmas_bad_link')); return }
+    const link = form.product_url.trim()
+    setFilling(true)
+    try {
+      const res = await fetch(`/api/fetch-product?url=${encodeURIComponent(link)}`)
+      const d = res.ok ? await res.json() : {}
+      const name = typeof d.name === 'string' ? d.name.trim().slice(0, 200) : ''
+      const price = typeof d.price === 'number' && d.price > 0 ? String(d.price) : ''
+      let image = ''
+      try {
+        const u = new URL(String(d.image_url || ''), link)
+        if (d.image_url && (u.protocol === 'https:' || u.protocol === 'http:')) image = u.toString().replace(/^http:/, 'https:')
+      } catch { /* no usable photo */ }
+      if (!name && !price && !image) setFormError(t('xmas_fill_failed'))
+      setForm(f => f.product_url.trim() !== link ? f : ({
+        ...f,
+        product_name: f.product_name.trim() ? f.product_name : name,
+        price_eur: f.price_eur.trim() ? f.price_eur : price,
+        image_url: f.image_url || image,
+      }))
+    } catch {
+      setFormError(t('xmas_fill_failed'))
+    } finally {
+      setFilling(false)
+    }
+  }
+
+  async function markBought(id: string, undo: boolean) {
+    const res = await fetch(`/api/christmas-2026/items/${id}/purchased`, { method: undo ? 'DELETE' : 'POST', credentials: 'same-origin' })
+    if (res.ok || res.status === 403) load()
+  }
+
   function startEdit(it: PublicItem) {
     setEditingId(it.id)
     setForm({
       product_name: it.product_name,
       product_url: it.product_url ?? '',
+      image_url: it.image_url ?? '',
       price_eur: it.price_eur != null ? String(it.price_eur) : '',
       note: it.note ?? '',
       priority: it.priority,
@@ -245,6 +293,20 @@ export default function Christmas2026Page() {
             onChange={e => setForm(f => ({ ...f, product_name: e.target.value }))} maxLength={200} required className={inputCls} />
           <input aria-label={t('xmas_link')} placeholder={t('xmas_link')} value={form.product_url}
             onChange={e => setForm(f => ({ ...f, product_url: e.target.value }))} className={inputCls} inputMode="url" />
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={fillFromLink} disabled={filling || !form.product_url.trim()}
+              className="inline-flex items-center gap-2 px-3 py-2.5 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 disabled:opacity-40">
+              <Wand2 size={14} /> {filling ? t('xmas_filling') : t('xmas_fill_from_link')}
+            </button>
+            {form.image_url && (
+              <span className="inline-flex items-center gap-2">
+                <GiftPhoto src={form.image_url} />
+                <button type="button" onClick={() => setForm(f => ({ ...f, image_url: '' }))} className="text-xs text-gray-500 py-2.5 underline">
+                  {t('xmas_remove_photo')}
+                </button>
+              </span>
+            )}
+          </div>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">€</span>
             <input aria-label={t('xmas_price')} placeholder={t('xmas_price_placeholder')} value={form.price_eur} inputMode="decimal"
@@ -296,8 +358,9 @@ export default function Christmas2026Page() {
                 <ul className="space-y-3">
                   {arr.map(it => (
                     <li key={it.id} className="border border-gray-50 dark:border-gray-800/60 rounded-xl p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        {it.image_url && <GiftPhoto src={it.image_url} />}
+                        <div className="min-w-0 flex-1 basis-32">
                           <p className="text-sm font-medium text-gray-800 dark:text-gray-100 break-words flex items-center gap-1.5">
                             <span className={clsx('w-1.5 h-1.5 rounded-full flex-shrink-0', priorityDot[it.priority])} title={t(`xmas_priority_${it.priority}` as 'xmas_priority_low')} />
                             {it.product_name}
@@ -324,20 +387,26 @@ export default function Christmas2026Page() {
                               className="p-2.5 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"><Trash2 size={13} /></button>
                           </div>
                         ) : (
-                          <div className="flex-shrink-0 text-right">
+                          <div className="flex flex-wrap justify-end gap-2 ml-auto">
                             {!it.claimed_by_name ? (
                               <button onClick={() => claim(it.id, false)}
                                 className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg bg-yellow-100 text-yellow-700 hover:bg-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:hover:bg-yellow-900/30 transition">
                                 <Gift size={12} /> {t('xmas_im_buying')}
                               </button>
                             ) : it.claimed_by === me?.id ? (
-                              <button onClick={() => claim(it.id, true)}
+                              <>
+                              <button onClick={() => markBought(it.id, !!it.purchased)}
+                                className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 transition">
+                                <ShoppingBag size={12} /> {it.purchased ? t('xmas_undo_bought') : t('xmas_mark_bought')}
+                              </button>
+                              {!it.purchased && <button onClick={() => claim(it.id, true)}
                                 className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/20 dark:text-green-400 transition">
                                 <Check size={12} /> {t('xmas_undo_claim')}
-                              </button>
+                              </button>}
+                              </>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                                <Gift size={12} /> {t('xmas_claimed_by')} {it.claimed_by_name}
+                                <Gift size={12} /> {t('xmas_claimed_by')} {it.claimed_by_name}{it.purchased && ` · ${t('xmas_bought')}`}
                               </span>
                             )}
                           </div>

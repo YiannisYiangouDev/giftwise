@@ -24,6 +24,7 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
       claimed_by: user.id,
       claimed_by_name: displayNameOf(user),
       claimed_at: new Date().toISOString(),
+      purchased_at: null,
     })
     .eq('id', id)
     .is('claimed_by', null)
@@ -42,7 +43,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { data, error } = await tableClient(getAdminClient())
-    .update({ claimed_by: null, claimed_by_name: null, claimed_at: null })
+    .update({ claimed_by: null, claimed_by_name: null, claimed_at: null, purchased_at: null })
     .eq('id', id)
     .eq('claimed_by', user.id) // only the claimant can undo
     .select('id')

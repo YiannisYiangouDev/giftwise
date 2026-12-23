@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await sc.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { errors, name, url, price, note, priority } = validateGift(await req.json().catch(() => ({})))
+  const { errors, name, url, image, price, note, priority } = validateGift(await req.json().catch(() => ({})))
   if (errors.length) return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
 
   const { data, error } = await tableClient(getAdminClient())
@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
       owner_name: displayNameOf(user),
       product_name: name,
       product_url: url,
+      image_url: image,
       price_eur: price,
       note,
       priority,

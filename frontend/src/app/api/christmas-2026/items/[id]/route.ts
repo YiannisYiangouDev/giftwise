@@ -22,12 +22,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (row.user_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const { errors, name, url, price, note, priority } = validateGift(await req.json().catch(() => ({})))
+  const { errors, name, url, image, price, note, priority } = validateGift(await req.json().catch(() => ({})))
   if (errors.length) return NextResponse.json({ error: errors.join('; ') }, { status: 400 })
 
   const { id } = await ctx.params
   const { data, error } = await admin
-    .update({ product_name: name, product_url: url, price_eur: price, note, priority, updated_at: new Date().toISOString() })
+    .update({ product_name: name, product_url: url, image_url: image, price_eur: price, note, priority, updated_at: new Date().toISOString() })
     .eq('id', id)
     .eq('user_id', user.id) // double guard
     .select('*')

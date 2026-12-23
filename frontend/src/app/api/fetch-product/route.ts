@@ -1,39 +1,9 @@
 import { NextResponse } from 'next/server'
-import dns from 'dns'
-import { promisify } from 'util'
-
-const lookupPromise = promisify(dns.lookup)
+import { createClient } from '@/lib/supabase/server'
+import { isHost, isSafeUrl, safeFetch } from '@/lib/safe-url'
 
 // FlareSolverr URL — set in .env.local or Vercel env vars
 const FLARESOLVERR_URL = process.env.FLARESOLVERR_URL || 'http://localhost:8191'
-
-async function isSafeUrl(urlStr: string): Promise<boolean> {
-  try {
-    const parsed = new URL(urlStr)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return false
-    }
-    const hostname = parsed.hostname
-    if (!hostname) return false
-    
-    const lowerHost = hostname.toLowerCase()
-    if (lowerHost === 'localhost' || lowerHost === '127.0.0.1' || lowerHost === '::1') {
-      return false
-    }
-    
-    const { address } = await lookupPromise(hostname)
-    const parts = address.split('.').map(Number)
-    if (parts.length === 4) {
-      const [a, b] = parts
-      if (a === 127 || a === 10 || (a === 169 && b === 254)) return false
-      if (a === 172 && b >= 16 && b <= 31) return false
-      if (a === 192 && b === 168) return false
-    }
-    return true
-  } catch {
-    return false
-  }
-}
 
 function cleanAndExtractUrl(input: string): string {
   const match = input.match(/https?:\/\/[^\s"'<>\(\)]+/i)
@@ -41,6 +11,10 @@ function cleanAndExtractUrl(input: string): string {
 }
 
 export async function GET(request: Request) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const { searchParams } = new URL(request.url)
   const rawUrl = searchParams.get('url')
 
@@ -59,7 +33,7 @@ export async function GET(request: Request) {
   const hostname = new URL(url).hostname.toLowerCase()
 
   // Route: Skroutz
-  if (hostname.includes('skroutz.cy') || hostname.includes('skroutz.gr')) {
+  if (isHost(hostname, 'skroutz.cy') || isHost(hostname, 'skroutz.gr')) {
     // Python scraper
     try {
       const { spawnSync } = require('child_process')
@@ -86,13 +60,13 @@ export async function GET(request: Request) {
   }
 
   // Route: WooCommerce (Electroline, Cablenet)
-  if (hostname.includes('electroline.com.cy') || hostname.includes('cablenet.com.cy') || hostname.includes('shop.cablenet.com.cy')) {
+  if (isHost(hostname, 'electroline.com.cy') || isHost(hostname, 'cablenet.com.cy') || isHost(hostname, 'shop.cablenet.com.cy')) {
     const WooCommerceProduct = await tryWooCommerceProductFetch(url)
     if (WooCommerceProduct) return NextResponse.json({ ...WooCommerceProduct, from: 'woocommerce_api' })
   }
 
   // Route: Shopify (Beauty Bar)
-  if (hostname.includes('beautybar.com.cy')) {
+  if (isHost(hostname, 'beautybar.com.cy')) {
     const shopifyProduct = await tryShopifyProductFetch(url)
     if (shopifyProduct) return NextResponse.json({ ...shopifyProduct, from: 'shopify_api' })
   }
@@ -116,7 +90,7 @@ async function tryShopifyProductFetch(urlStr: string) {
     if (productIdx !== -1 && pathParts[productIdx + 1]) {
       const handle = pathParts[productIdx + 1].replace(/\.html?$/i, '')
       const jsonUrl = `${base}/products/${handle}.json`
-      const res = await fetch(jsonUrl, { signal: AbortSignal.timeout(5000) })
+      const res = await safeFetch(jsonUrl, { signal: AbortSignal.timeout(5000) })
       if (res.ok) {
         const data = await res.json()
         const product = data?.product
@@ -147,7 +121,7 @@ async function tryWooCommerceProductFetch(urlStr: string) {
     
     if (slug) {
       const jsonUrl = `${base}/wp-json/wc/v3/products?slug=${slug}&per_page=1`
-      const res = await fetch(jsonUrl, { signal: AbortSignal.timeout(5000) })
+      const res = await safeFetch(jsonUrl, { signal: AbortSignal.timeout(5000) })
       if (res.ok) {
         const products = await res.json()
         if (Array.isArray(products) && products.length > 0) {
@@ -168,13 +142,12 @@ async function tryWooCommerceProductFetch(urlStr: string) {
 
 async function tryDirect(url: string) {
   try {
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml',
         'Accept-Language': 'en-US,en;q=0.9',
       },
-      redirect: 'follow',
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) return null

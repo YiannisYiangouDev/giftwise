@@ -163,6 +163,13 @@ export const en = {
   xmas_board_placeholder: 'Say something to the family…',
   xmas_board_send: 'Send',
   xmas_board_empty: 'No messages yet. Say hello! 🎄',
+  xmas_fill_from_link: 'Fill in from link',
+  xmas_filling: 'Looking it up…',
+  xmas_fill_failed: "Couldn't find details for this link. Please fill them in yourself.",
+  xmas_remove_photo: 'Remove photo',
+  xmas_mark_bought: 'Mark as bought',
+  xmas_bought: 'Bought',
+  xmas_undo_bought: 'Bought · undo',
 }
 
 export type TranslationKeys = keyof typeof en
