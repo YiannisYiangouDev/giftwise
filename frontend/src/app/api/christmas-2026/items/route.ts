@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { getAdminStatus } from '@/lib/admin-auth'
 import { getAdminClient } from '@/lib/supabase/admin'
 import { toPublic, validateGift, displayNameOf, tableClient, SHARES_TABLE, type Member, type XmasItem, type XmasShare } from '@/lib/christmas26'
 import { inChristmasGroup } from '@/lib/christmas-group'
@@ -11,8 +12,7 @@ export const dynamic = 'force-dynamic'
 /** List every family member's Christmas gifts, grouped data flattened.
  *  Claim fields are masked per-viewer server-side before serialization. */
 export async function GET() {
-  const sc = await createClient()
-  const { data: { user } } = await sc.auth.getUser()
+  const { user, isAdmin } = await getAdminStatus()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const admin = getAdminClient()
@@ -30,7 +30,7 @@ export async function GET() {
     const name = u.user_metadata?.full_name
     return { id: u.id, name: typeof name === 'string' ? name.trim().slice(0, 80) : '' }
   })
-  return NextResponse.json({ items, members })
+  return NextResponse.json({ items, members, canEditAll: isAdmin })
 }
 
 const QUIET_MS = 30 * 60 * 1000

@@ -146,6 +146,8 @@ export const en = {
   // Christmas 2026
   nav_christmas: 'Christmas 2026',
   xmas_title: 'Christmas 2026 Wishlists',
+  xmas_admin_editing: "Editing someone else's gift",
+  xmas_admin_delete: 'Delete this for everyone? It cannot be undone.',
   xmas_subtitle: 'Everyone adds their own wishes; others pick who buys what. Guideline budget: ~€25.',
   xmas_add_gift: 'Add gift',
   xmas_gift_name: 'Gift name *',

@@ -148,6 +148,8 @@ export const el: Record<TranslationKeys, string> = {
   // Christmas 2026
   nav_christmas: 'Χριστούγεννα 2026',
   xmas_title: 'Λίστες Επιθυμιών Χριστουγέννων 2026',
+  xmas_admin_editing: 'Επεξεργασία δώρου άλλου',
+  xmas_admin_delete: 'Διαγραφή για όλους; Δεν αναιρείται.',
   xmas_subtitle: 'Ο καθένας προσθέτει τις ευχές του· οι άλλοι αναλαμβάνουν τα δώρα. Ενδεικτικό budget: ~25€.',
   xmas_add_gift: 'Προσθήκη δώρου',
   xmas_gift_name: 'Όνομα δώρου *',

@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { Gift, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, ShoppingBag, Smartphone, Users } from 'lucide-react'
 import { clsx } from 'clsx'
 import { createClient } from '@/lib/supabase/client'
@@ -39,6 +39,8 @@ export default function Christmas2026Page() {
   const [me, setMe] = useState<Me | null>(null)
   const [items, setItems] = useState<PublicItem[]>([])
   const [members, setMembers] = useState<Member[]>([])
+  const [canEditAll, setCanEditAll] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const [onlyFree, setOnlyFree] = useState(false)
   const [messages, setMessages] = useState<{ id: string; user_id: string; author_name: string; body: string; created_at: string }[]>([])
   const [msgDraft, setMsgDraft] = useState('')
@@ -84,6 +86,7 @@ export default function Christmas2026Page() {
       const d = await itemsRes.json()
       setItems(d.items ?? [])
       setMembers(d.members ?? [])
+      setCanEditAll(d.canEditAll === true)
     }
     if (msgRes.ok) setMessages((await msgRes.json()).messages ?? [])
     setLoading(false)
@@ -101,8 +104,9 @@ export default function Christmas2026Page() {
     if (res.ok) { setMsgDraft(''); load() }
   }
 
-  async function deleteMessage(id: string) {
-    const res = await fetch(`/api/christmas-2026/messages/${id}`, { method: 'DELETE', credentials: 'same-origin' })
+  async function deleteMessage(m: { id: string; user_id: string; author_name: string; body: string }) {
+    if (m.user_id !== me?.id && !window.confirm(`${t('xmas_admin_delete')}\n\n${m.author_name}: ${m.body}`)) return
+    const res = await fetch(`/api/christmas-2026/messages/${m.id}`, { method: 'DELETE', credentials: 'same-origin' })
     if (res.ok) load()
   }
 
@@ -195,11 +199,20 @@ export default function Christmas2026Page() {
       note: it.note ?? '',
       priority: it.priority,
     })
+    setFormError('')
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
-  async function removeItem(id: string) {
-    const res = await fetch(`/api/christmas-2026/items/${id}`, { method: 'DELETE', credentials: 'same-origin' })
-    if (res.ok) load()
+  /** Set while an admin is changing someone else's gift. */
+  const editingFor = items.find(i => i.id === editingId && i.user_id !== me?.id)?.owner_name
+
+  async function removeItem(it: PublicItem) {
+    if (it.user_id !== me?.id && !window.confirm(`${t('xmas_admin_delete')}\n\n${it.owner_name}: ${it.product_name}`)) return
+    const res = await fetch(`/api/christmas-2026/items/${it.id}`, { method: 'DELETE', credentials: 'same-origin' })
+    if (res.ok) {
+      if (editingId === it.id) { setEditingId(null); setForm(EMPTY_FORM) }
+      load()
+    }
   }
 
   async function claim(id: string, undo: boolean) {
@@ -297,8 +310,8 @@ export default function Christmas2026Page() {
                   </p>
                   <p className="text-gray-700 dark:text-gray-200 break-words">{m.body}</p>
                 </div>
-                {m.user_id === me.id && (
-                  <button onClick={() => deleteMessage(m.id)} aria-label={t('btn_delete')}
+                {(m.user_id === me.id || canEditAll) && (
+                  <button onClick={() => deleteMessage(m)} aria-label={t('btn_delete')}
                     className="p-1 text-gray-300 hover:text-rose-500 flex-shrink-0"><Trash2 size={12} /></button>
                 )}
               </li>
@@ -316,7 +329,8 @@ export default function Christmas2026Page() {
       </section>
 
       {/* Add / edit form */}
-      <form onSubmit={submitForm} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+      <form ref={formRef} onSubmit={submitForm} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        {editingFor && <p className="text-xs font-semibold text-brand-600 dark:text-brand-400">{t('xmas_admin_editing')}: {editingFor}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input aria-label={t('xmas_gift_name')} placeholder={t('xmas_gift_name')} value={form.product_name}
             onChange={e => setForm(f => ({ ...f, product_name: e.target.value }))} maxLength={200} required className={inputCls} />
@@ -418,15 +432,16 @@ export default function Christmas2026Page() {
                             )}
                           </div>
                         </div>
-                        {isMine ? (
+                        {(isMine || canEditAll) && (
                           <div className="flex gap-1 flex-shrink-0">
                             <button onClick={() => startEdit(it)} aria-label={t('btn_edit')}
                               className="p-2.5 text-gray-400 hover:text-brand-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"><Pencil size={13} /></button>
-                            <button onClick={() => removeItem(it.id)} aria-label={t('btn_delete')}
+                            <button onClick={() => removeItem(it)} aria-label={t('btn_delete')}
                               className="p-2.5 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"><Trash2 size={13} /></button>
                           </div>
-                        ) : (
-                          <div className="flex flex-wrap justify-end gap-2 ml-auto">
+                        )}
+                        {!isMine && (
+                          <div className={clsx('flex flex-wrap justify-end gap-2 ml-auto', canEditAll && 'w-full')}>
                             {!it.claimed_by_name ? (
                               <button onClick={() => claim(it.id, false)}
                                 className="inline-flex items-center gap-1 text-xs px-3 py-2.5 rounded-lg bg-yellow-100 text-yellow-700 hover:bg-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:hover:bg-yellow-900/30 transition">
