@@ -1,18 +1,15 @@
-import { createClient } from '@/lib/supabase/server'
+import { getAdminStatus } from '@/lib/admin-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 export async function POST(req: NextRequest) {
   // Verify the caller is authenticated and an admin
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { user, isAdmin } = await getAdminStatus()
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const { data: adminRow } = await supabase.from('admins').select('user_id').eq('user_id', user.id).single()
-  const envAdmins = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase())
-  if (!adminRow && !envAdmins.includes(user.email?.toLowerCase() || '')) {
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
@@ -31,8 +28,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Email and password are required' }, { status: 400 })
   }
 
-  if (password.length < 6) {
-    return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 })
+  if (password.length < 8) {
+    return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 })
   }
 
   // Create user via admin API
@@ -45,6 +42,7 @@ export async function POST(req: NextRequest) {
     password,
     email_confirm: true, // Auto-confirm so they can sign in immediately
     user_metadata: fullName ? { full_name: fullName } : undefined,
+    app_metadata: { must_change_password: true },
   })
 
   if (error) {

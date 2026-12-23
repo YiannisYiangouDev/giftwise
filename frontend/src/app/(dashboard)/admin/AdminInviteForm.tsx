@@ -26,7 +26,7 @@ export default function AdminInviteForm() {
       if (!res.ok) {
         setResult({ type: 'error', message: data.error || 'Failed to create user' })
       } else {
-        setResult({ type: 'success', message: `User ${email} created successfully!` })
+        setResult({ type: 'success', message: `User ${email} created. They choose their own password at first login.` })
         setEmail('')
         setPassword('')
         setFullName('')
@@ -82,8 +82,8 @@ export default function AdminInviteForm() {
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
-            minLength={6}
-            placeholder="Min 6 characters"
+            minLength={8}
+            placeholder="Temporary, min 8 characters"
             className="w-full px-3 py-2 border border-gray-200 dark:border-gray-800 rounded-lg bg-white dark:bg-gray-950 focus:ring-1 focus:ring-brand-500 outline-none transition text-sm"
           />
         </div>

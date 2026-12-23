@@ -1,8 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
+import { getAdminStatus, isEnvAdmin } from '@/lib/admin-auth'
 import { redirect } from 'next/navigation'
 import { Users, Gift, TrendingDown, Shield, Activity, Server, Clock } from 'lucide-react'
 import AdminInviteForm from './AdminInviteForm'
 import AdminJobsTrigger from './AdminJobsTrigger'
+import AdminMembers, { type Member } from './AdminMembers'
 import AdminStoresManager from '@/components/layout/AdminStoresManager'
 
 function tryGetAdminClient() {
@@ -20,14 +21,8 @@ function tryGetAdminClient() {
 }
 
 export default async function AdminPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/')
-
-  // Check admin role from admins table (env var is fallback bootstrap only)
-  const { data: adminRow } = await supabase.from('admins').select('user_id').eq('user_id', user.id).single()
-  const envAdmins = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase())
-  if (!adminRow && !envAdmins.includes(user.email?.toLowerCase() || '')) redirect('/')
+  const { supabase, user, isAdmin } = await getAdminStatus()
+  if (!user || !isAdmin) redirect('/')
 
   // Try admin client, fall back to user-scoped client
   const adminClient = tryGetAdminClient()
@@ -48,6 +43,27 @@ export default async function AdminPage() {
     .from('tracked_stores')
     .select('*')
     .order('name')
+
+  let members: Member[] = []
+  if (adminClient) {
+    const [{ data: authData }, { data: adminRows }] = await Promise.all([
+      adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      adminClient.from('admins').select('user_id'),
+    ])
+    const adminIds = new Set(((adminRows ?? []) as { user_id: string }[]).map(a => a.user_id))
+    members = ((authData?.users ?? []) as import('@supabase/supabase-js').User[])
+      .map(u => ({
+        id: u.id,
+        name: (u.user_metadata?.full_name as string | undefined) || u.email?.split('@')[0] || 'Unknown',
+        email: u.email ?? '',
+        lastSignIn: u.last_sign_in_at
+          ? new Date(u.last_sign_in_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Nicosia' })
+          : null,
+        mustChange: u.app_metadata?.must_change_password === true,
+        canReset: u.id !== user.id && !adminIds.has(u.id) && !isEnvAdmin(u.email),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'el'))
+  }
 
   // Group recipients by user
   const userMap = new Map<string, { count: number; names: string[] }>()
@@ -121,6 +137,8 @@ export default async function AdminPage() {
           ))}
         </div>
       </div>
+
+      {members.length > 0 && <AdminMembers members={members} />}
 
       {/* System Operations (Trigger Jobs) */}
       <AdminJobsTrigger />
