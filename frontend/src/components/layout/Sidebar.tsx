@@ -133,7 +133,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
       {/* Mobile sidebar drawer */}
       <aside className={clsx(
-        'fixed inset-y-0 left-0 z-50 w-64 bg-white/95 dark:bg-[#0e0e0e]/95 backdrop-blur-xl border-r border-gray-100/60 dark:border-gray-800/40 py-7 px-4 transform transition-all duration-300 ease-out md:hidden flex flex-col',
+        'fixed inset-y-0 left-0 z-50 w-64 bg-white/95 dark:bg-[#0e0e0e]/95 backdrop-blur-xl border-r border-gray-100/60 dark:border-gray-800/40 pt-[calc(1.75rem+var(--sat))] pb-[calc(1.75rem+var(--sab))] pl-[calc(1rem+var(--sal))] pr-4 overflow-y-auto transform transition-all duration-300 ease-out md:hidden flex flex-col',
         mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
       )}>
         <div className="flex items-center justify-between mb-8">

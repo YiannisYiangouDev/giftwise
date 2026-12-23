@@ -5,7 +5,7 @@ import GiftWiseLogo from '@/components/GiftWiseLogo'
 
 export default function Footer() {
   return (
-    <footer role="contentinfo" className="border-t border-gray-200/60 dark:border-gray-850/40 bg-white/70 dark:bg-[#0a0a0a]/70 backdrop-blur-md px-6 py-10 mt-auto">
+    <footer role="contentinfo" className="border-t border-gray-200/60 dark:border-gray-850/40 bg-white/70 dark:bg-[#0a0a0a]/70 backdrop-blur-md px-6 pt-10 pb-[calc(2.5rem+var(--sab))] mt-auto">
       <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
         
         {/* Column 1: Branding and Description */}

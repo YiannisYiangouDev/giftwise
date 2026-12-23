@@ -149,7 +149,7 @@ export default function PWAInstallPrompt() {
     <>
       {/* Offline Status Toast */}
       {showOfflineNotice && (
-        <div className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${
+        <div className={`fixed safe-top right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${
           isOffline
             ? 'bg-amber-950/90 border-amber-800/60 text-amber-200 dark:bg-amber-950/90 dark:border-amber-800/60 dark:text-amber-200'
             : 'bg-emerald-950/90 border-emerald-800/60 text-emerald-200 dark:bg-emerald-950/90 dark:border-emerald-800/60 dark:text-emerald-200'
@@ -166,7 +166,7 @@ export default function PWAInstallPrompt() {
 
       {/* Installed Success Toast */}
       {installedSuccess && (
-        <div className="fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl bg-gray-900/90 dark:bg-gray-900/90 border border-lux-gold/30 text-white backdrop-blur-md animate-in fade-in">
+        <div className="fixed safe-top right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl bg-gray-900/90 dark:bg-gray-900/90 border border-lux-gold/30 text-white backdrop-blur-md animate-in fade-in">
           <div className="w-8 h-8 rounded-xl bg-lux-gold/20 flex items-center justify-center text-lux-gold">
             <Check size={18} />
           </div>
@@ -179,7 +179,7 @@ export default function PWAInstallPrompt() {
 
       {/* Bottom PWA Install Banner */}
       {showBanner && !isStandalone && bannerAllowed && (
-        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed safe-bottom left-4 right-4 md:left-auto md:right-6 md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="bg-white/95 dark:bg-gray-900/95 border border-lux-gold/30 dark:border-lux-gold/20 shadow-2xl rounded-2xl p-4 backdrop-blur-md relative overflow-hidden">
             {/* Ambient Gold Glow */}
             <div className="absolute -top-12 -right-12 w-24 h-24 bg-lux-gold/15 rounded-full blur-2xl pointer-events-none" />
@@ -230,7 +230,7 @@ export default function PWAInstallPrompt() {
 
       {/* Installation steps */}
       {showGuide && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center safe-modal bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-3xl p-6 max-w-md w-full shadow-2xl relative">
             <button
               onClick={() => setShowGuide(false)}

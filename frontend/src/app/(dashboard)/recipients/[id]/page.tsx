@@ -52,15 +52,15 @@ export default async function RecipientDetailPage({ params }: { params: Promise<
   return (
     <div className="space-y-8 page-enter">
       {/* Hero Header */}
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-5">
-          <div className="avatar-lg avatar-gold text-xl">{recipient.name.charAt(0)}</div>
-          <div>
-            <h1 className="text-3xl font-normal tracking-wide">{recipient.name}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="flex items-center gap-5 min-w-0">
+          <div className="avatar-lg avatar-gold text-xl flex-shrink-0">{recipient.name.charAt(0)}</div>
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-normal tracking-wide break-words">{recipient.name}</h1>
             <p className="text-gray-400 dark:text-gray-500 text-sm mt-0.5">{recipient.relationship ?? 'No relationship set'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {days !== null && days <= 30 && (
             <span className="countdown-pill text-xs animate-count-pulse">🎂 in {days} days</span>
           )}

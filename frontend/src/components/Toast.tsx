@@ -18,7 +18,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ toast: add }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+      <div className="fixed safe-bottom left-4 right-4 items-end z-50 flex flex-col gap-2 pointer-events-none">
         {list.map(t => (
           <div key={t.id} className={`pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-slide-up ${t.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
             {t.type === 'success' ? <CheckCircle size={16} /> : <XCircle size={16} />}

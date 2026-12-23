@@ -3,7 +3,7 @@ import { Gift } from 'lucide-react'
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="safe-min-h bg-gray-50 dark:bg-gray-950">
       <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
         <div className="max-w-3xl mx-auto px-6 py-3 flex items-center gap-2">
           <Link href="/" className="flex items-center gap-2">

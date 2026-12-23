@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import ModalPortal from '@/components/ModalPortal'
 import { Bell, Mail, Smartphone, Trash2, AlertTriangle, Calendar, Copy, Check, Globe, Key, Download, ShieldAlert } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -469,40 +470,42 @@ export default function SettingsPage() {
 
       {/* Generated Token Modal Overlay */}
       {showTokenModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="card max-w-md w-full p-6 space-y-4 animate-scale-up border border-brand-500/30">
-            <div className="flex items-center gap-2 text-brand-500">
-              <Key size={20} />
-              <h3 className="text-lg font-bold">Your Personal Access Token</h3>
-            </div>
-            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex gap-3 text-amber-600 dark:text-amber-400 text-xs">
-              <ShieldAlert size={18} className="flex-shrink-0" />
-              <p>Make sure to copy this token now. It will not be shown again for security reasons!</p>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                readOnly
-                value={generatedToken}
-                className="input !py-2.5 !text-xs flex-1 font-mono bg-black text-brand-400 select-all"
-              />
-              <button
-                onClick={copyNewToken}
-                className="px-4 bg-brand-500 hover:bg-brand-600 text-white rounded-xl flex items-center justify-center transition-all duration-300 shadow-lux-gold"
-              >
-                {copiedToken ? <Check size={15} /> : <Copy size={15} />}
-              </button>
-            </div>
-            <div className="flex justify-end pt-2">
-              <button
-                onClick={() => { setShowTokenModal(false); setGeneratedToken('') }}
-                className="btn-secondary !py-2 !px-4 !text-xs"
-              >
-                Done
-              </button>
+        <ModalPortal>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center safe-modal">
+            <div className="card max-w-md w-full p-6 space-y-4 animate-scale-up border border-brand-500/30">
+              <div className="flex items-center gap-2 text-brand-500">
+                <Key size={20} />
+                <h3 className="text-lg font-bold">Your Personal Access Token</h3>
+              </div>
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex gap-3 text-amber-600 dark:text-amber-400 text-xs">
+                <ShieldAlert size={18} className="flex-shrink-0" />
+                <p>Make sure to copy this token now. It will not be shown again for security reasons!</p>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={generatedToken}
+                  className="input !py-2.5 !text-xs flex-1 font-mono bg-black text-brand-400 select-all"
+                />
+                <button
+                  onClick={copyNewToken}
+                  className="px-4 bg-brand-500 hover:bg-brand-600 text-white rounded-xl flex items-center justify-center transition-all duration-300 shadow-lux-gold"
+                >
+                  {copiedToken ? <Check size={15} /> : <Copy size={15} />}
+                </button>
+              </div>
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => { setShowTokenModal(false); setGeneratedToken('') }}
+                  className="btn-secondary !py-2 !px-4 !text-xs"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* Account */}

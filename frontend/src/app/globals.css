@@ -13,7 +13,7 @@
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 
 @keyframes gentleFloat {
   0%, 100% { transform: translateY(0); }
@@ -43,6 +43,42 @@
   --glass-border: rgba(255, 255, 255, 0.04);
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
+
+/* ── Phone safe areas ─────────────────────────────────── */
+/* The installed app draws under the clock/Dynamic Island and the home bar, so
+   everything at a screen edge has to leave this much room. 0 in a normal browser. */
+
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+/* iOS always writes the clock in white here, so it needs something dark behind it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--sat);
+  background: #1c1917;
+  z-index: 400;
+  pointer-events: none;
+}
+
+body { padding: var(--sat) var(--sar) 0 var(--sal); }
+
+.safe-h { height: calc(100vh - var(--sat)); height: calc(100dvh - var(--sat)); }
+.safe-min-h { min-height: calc(100vh - var(--sat)); min-height: calc(100dvh - var(--sat)); }
+.safe-top { top: calc(1rem + var(--sat)); }
+.safe-bottom { bottom: calc(1rem + var(--sab)); }
+
+.safe-pad,
+.safe-modal {
+  padding: calc(1rem + var(--sat)) calc(1rem + var(--sar)) calc(1rem + var(--sab)) calc(1rem + var(--sal));
+}
+/* A pop-up taller than the screen scrolls instead of losing its close button. */
+.safe-modal > * { max-height: 100%; overflow-y: auto; }
 
 /* ── Base Layer ───────────────────────────────────────── */
 

@@ -100,7 +100,7 @@ export default function PushNotificationPrompt() {
     <>
       {/* Subscribed Success Toast */}
       {subscribedSuccess && (
-        <div className="fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl bg-gray-900/90 dark:bg-gray-900/90 border border-lux-gold/30 text-white backdrop-blur-md animate-in fade-in">
+        <div className="fixed safe-top right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl bg-gray-900/90 dark:bg-gray-900/90 border border-lux-gold/30 text-white backdrop-blur-md animate-in fade-in">
           <div className="w-8 h-8 rounded-xl bg-lux-gold/20 flex items-center justify-center text-lux-gold">
             <Check size={18} />
           </div>
@@ -113,7 +113,7 @@ export default function PushNotificationPrompt() {
 
       {/* Permission Banner Prompt */}
       {showPrompt && (
-        <div className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed bottom-[calc(5rem+var(--sab))] md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-4 duration-300">
           <div className="bg-white/95 dark:bg-gray-900/95 border border-brand-500/30 dark:border-brand-500/20 shadow-2xl rounded-2xl p-4 backdrop-blur-md relative overflow-hidden">
             <button
               onClick={handleDismiss}

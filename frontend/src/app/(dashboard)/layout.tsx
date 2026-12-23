@@ -46,7 +46,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50 dark:bg-gray-950">
+    <div className="safe-h flex overflow-hidden bg-gray-50 dark:bg-gray-950">
       <ProgressBar />
       <CommandPalette items={paletteItems} />
       <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />

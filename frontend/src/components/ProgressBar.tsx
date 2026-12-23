@@ -14,7 +14,7 @@ export default function ProgressBar() {
       role="progressbar"
       aria-hidden={!pending}
       aria-label="Page loading"
-      className="fixed top-0 left-0 z-[200] h-[2px] w-full pointer-events-none"
+      className="fixed top-[var(--sat)] left-0 z-[200] h-[2px] w-full pointer-events-none"
     >
       <div
         className={`h-full bg-gradient-to-r from-brand-400 via-brand-500 to-brand-600 transition-all duration-300 ease-out ${

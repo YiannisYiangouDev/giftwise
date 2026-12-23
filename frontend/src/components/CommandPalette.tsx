@@ -80,7 +80,7 @@ export default function CommandPalette({ items }: { items: PaletteItem[] }) {
   const groups = [...new Set(filtered.map(i => i.group))]
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-start justify-center pt-[15vh] bg-black/30 backdrop-blur-sm animate-in fade-in duration-200" onClick={close}>
+    <div className="fixed inset-0 z-[300] flex items-start justify-center px-4 pt-[15vh] bg-black/30 backdrop-blur-sm animate-in fade-in duration-200" onClick={close}>
       <div
         className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import ModalPortal from '@/components/ModalPortal'
 import Image, { ImageProps } from 'next/image'
 import { Gift, X, ZoomIn } from 'lucide-react'
 
@@ -84,29 +85,31 @@ export default function SafeImage({
 
       {/* Lightbox Zoom Modal */}
       {isOpen && (
-        <div
-          onClick={(e) => {
-            e.stopPropagation()
-            setIsOpen(false)
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200 cursor-zoom-out"
-        >
-          <div className="relative max-w-3xl max-h-[90vh] w-full flex flex-col items-center">
-            <button
-              onClick={() => setIsOpen(false)}
-              className="absolute -top-10 right-0 text-white/80 hover:text-white p-2 transition"
-              aria-label="Close Preview"
-            >
-              <X size={24} />
-            </button>
-            <img
-              src={src}
-              alt={alt}
-              className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl border border-white/10"
-            />
-            {alt && <p className="text-xs text-white/80 mt-3 font-medium text-center">{alt}</p>}
+        <ModalPortal>
+          <div
+            onClick={(e) => {
+              e.stopPropagation()
+              setIsOpen(false)
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md safe-pad animate-in fade-in duration-200 cursor-zoom-out"
+          >
+            <div className="relative max-w-3xl max-h-[90vh] w-full flex flex-col items-center">
+              <button
+                onClick={() => setIsOpen(false)}
+                className="absolute -top-10 right-0 text-white/80 hover:text-white p-2 transition"
+                aria-label="Close Preview"
+              >
+                <X size={24} />
+              </button>
+              <img
+                src={src}
+                alt={alt}
+                className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl border border-white/10"
+              />
+              {alt && <p className="text-xs text-white/80 mt-3 font-medium text-center">{alt}</p>}
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   )

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import ModalPortal from '@/components/ModalPortal'
 import { Gift, CheckCircle, ExternalLink, X, User, Undo, HelpCircle, Search, SlidersHorizontal } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { WishlistItemRow } from '@/types/rows'
@@ -363,107 +364,109 @@ export default function SharedWishlistItems({ initialItems }: Props) {
 
       {/* Claim Dialog Modal */}
       {isModalOpen && selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl relative">
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
-            >
-              <X size={18} />
-            </button>
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm safe-modal animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl relative">
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
+              >
+                <X size={18} />
+              </button>
 
-            <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
-              <Gift className="text-brand-500" size={20} />
-              Claim Gift
-            </h3>
-            <p className="text-sm text-gray-500 mb-5">
-              Enter your name so the family knows you are purchasing{' '}
-              <strong className="text-gray-900 dark:text-gray-100 font-semibold">
-                "{selectedItem.product_name}"
-              </strong>.
-            </p>
+              <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
+                <Gift className="text-brand-500" size={20} />
+                Claim Gift
+              </h3>
+              <p className="text-sm text-gray-500 mb-5">
+                Enter your name so the family knows you are purchasing{' '}
+                <strong className="text-gray-900 dark:text-gray-100 font-semibold">
+                  "{selectedItem.product_name}"
+                </strong>.
+              </p>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-                  Your Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={claimName}
-                  onChange={e => setClaimName(e.target.value)}
-                  placeholder="Family members or friends"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition"
-                  autoFocus
-                />
-              </div>
-
-              <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
+                    Your Name
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={addWrapping}
-                    onChange={(e) => setAddWrapping(e.target.checked)}
-                    className="rounded border-gray-300 dark:border-gray-700 text-brand-500 focus:ring-brand-500"
+                    type="text"
+                    required
+                    value={claimName}
+                    onChange={e => setClaimName(e.target.value)}
+                    placeholder="Family members or friends"
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition"
+                    autoFocus
                   />
-                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
-                    Add gift wrapping & greeting card
-                  </span>
-                </label>
+                </div>
 
-                {addWrapping && (
-                  <div className="space-y-3 mt-3 animate-in slide-in-from-top-1 duration-150">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                        Wrapping Style
-                      </label>
-                      <select
-                        value={wrapStyle}
-                        onChange={(e) => setWrapStyle(e.target.value)}
-                        className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition text-xs"
-                      >
-                        <option value="Standard Wrap">🎁 Standard Gift Wrapping</option>
-                        <option value="Birthday Theme">🎂 Birthday Theme</option>
-                        <option value="Christmas Theme">🎄 Christmas Theme</option>
-                        <option value="Kraft Paper Minimalist">🍃 Kraft Paper Minimalist</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                        Greeting Card Message
-                      </label>
-                      <textarea
-                        value={cardMessage}
-                        onChange={(e) => setCardMessage(e.target.value)}
-                        placeholder="Write your personal wishes here..."
-                        rows={2}
-                        className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition text-xs resize-none"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
+                <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={addWrapping}
+                      onChange={(e) => setAddWrapping(e.target.checked)}
+                      className="rounded border-gray-300 dark:border-gray-700 text-brand-500 focus:ring-brand-500"
+                    />
+                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
+                      Add gift wrapping & greeting card
+                    </span>
+                  </label>
 
-              <div className="flex gap-3 justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg text-sm font-medium transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmClaim}
-                  className="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-lg text-sm font-medium transition shadow-sm"
-                >
-                  Confirm Claim
-                </button>
+                  {addWrapping && (
+                    <div className="space-y-3 mt-3 animate-in slide-in-from-top-1 duration-150">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                          Wrapping Style
+                        </label>
+                        <select
+                          value={wrapStyle}
+                          onChange={(e) => setWrapStyle(e.target.value)}
+                          className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition text-xs"
+                        >
+                          <option value="Standard Wrap">🎁 Standard Gift Wrapping</option>
+                          <option value="Birthday Theme">🎂 Birthday Theme</option>
+                          <option value="Christmas Theme">🎄 Christmas Theme</option>
+                          <option value="Kraft Paper Minimalist">🍃 Kraft Paper Minimalist</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                          Greeting Card Message
+                        </label>
+                        <textarea
+                          value={cardMessage}
+                          onChange={(e) => setCardMessage(e.target.value)}
+                          placeholder="Write your personal wishes here..."
+                          rows={2}
+                          className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none transition text-xs resize-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex gap-3 justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg text-sm font-medium transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmClaim}
+                    className="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-lg text-sm font-medium transition shadow-sm"
+                  >
+                    Confirm Claim
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   )

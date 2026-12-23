@@ -28,7 +28,7 @@ export default async function SharedWishlistPage({ params }: Props) {
     .returns<WishlistItemRow[]>()
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-50 to-purple-50 dark:from-gray-950 dark:to-gray-900">
+    <div className="safe-min-h bg-gradient-to-br from-brand-50 to-purple-50 dark:from-gray-950 dark:to-gray-900">
       <div className="max-w-2xl mx-auto px-6 py-12">
         <div className="text-center mb-10">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-brand-500 rounded-2xl mb-4 shadow-md shadow-brand-500/20">
