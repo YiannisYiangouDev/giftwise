@@ -101,51 +101,19 @@ export default function SecretSantaActions({
     setDrawing(true)
     setDrawError(null)
 
-    const ids = participants.map((p: any) => p.user_id)
-    let shuffled = [...ids]
-    let valid = false
-    let attempts = 0
-
-    while (!valid && attempts < 2000) {
-      attempts++
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-      }
-
-      valid = true
-      for (let i = 0; i < ids.length; i++) {
-        const giver = ids[i]
-        const receiver = shuffled[i]
-
-        if (giver === receiver) { valid = false; break }
-
-        const isExcluded = exclusions.some(e => 
-          (e.user_id_a === giver && e.user_id_b === receiver) ||
-          (e.user_id_a === receiver && e.user_id_b === giver)
-        )
-        if (isExcluded) { valid = false; break }
-      }
-    }
-
-    if (!valid) {
-      setDrawError('Could not find a valid match. Exclusions might be too restrictive!')
+    // The server draws the names, so not even the organiser's browser sees the matches.
+    const res = await fetch('/api/secret-santa/draw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ groupId }),
+    }).catch(() => null)
+    if (!res?.ok) {
+      setDrawError(res?.status === 422
+        ? 'Could not find a valid match. Exclusions might be too restrictive!'
+        : 'The draw did not work. Please try again.')
       setDrawing(false)
       return
     }
-
-    for (let i = 0; i < ids.length; i++) {
-      await supabase
-        .from('secret_santa_participants')
-        .update({ assigned_to_user_id: shuffled[i] })
-        .eq('group_id', groupId)
-        .eq('user_id', ids[i])
-    }
-
-    await supabase
-      .from('secret_santa_groups')
-      .update({ is_drawn: true })
-      .eq('id', groupId)
 
     // Notify participants via Resend
     try {

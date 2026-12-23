@@ -6,7 +6,6 @@ import { MessageSquareShare, MessageSquareReply, Send, HelpCircle, CheckCircle }
 
 interface QAMessage {
   id: string
-  giver_user_id: string
   receiver_user_id: string
   question: string
   answer: string | null
@@ -36,7 +35,7 @@ export default function SantaQA({
     async function loadQA() {
       const { data } = await supabase
         .from('santa_qa_messages')
-        .select('*')
+        .select('id, receiver_user_id, question, answer, created_at, answered_at')
         .eq('group_id', groupId)
       setQaList((data as QAMessage[]) ?? [])
     }
@@ -105,7 +104,9 @@ export default function SantaQA({
   }
 
   // Filter messages
-  const myQuestions = qaList.filter(q => q.giver_user_id === userId)
+  // Everyone sees only questions they asked or received, so any not addressed to me are mine.
+  // Who asked is never sent to the browser: the receiver must not find out.
+  const myQuestions = qaList.filter(q => q.receiver_user_id !== userId)
   const incomingQuestions = qaList.filter(q => q.receiver_user_id === userId)
 
   return (

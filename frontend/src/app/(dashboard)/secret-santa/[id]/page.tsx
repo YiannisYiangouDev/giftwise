@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
+import { getAdminClient } from '@/lib/supabase/admin'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
 import { Users, Calendar } from 'lucide-react'
 import SecretSantaActions from './SecretSantaActions'
@@ -26,13 +28,17 @@ export default async function SecretSantaGroupPage({ params }: { params: Promise
 
   const { data: participants } = await supabase
     .from('secret_santa_participants')
-    .select('*')
+    .select('id, group_id, user_id, created_at')
     .eq('group_id', id)
     .order('created_at')
 
   const isCreator = group.creator_id === user!.id
   const myParticipantRow = participants?.find(p => p.user_id === user!.id)
-  const myAssignment = myParticipantRow?.assigned_to_user_id
+  // Only the server can read who drew whom, and it only ever looks up the viewer's own match.
+  const { data: mine } = myParticipantRow && group.is_drawn
+    ? await (getAdminClient() as unknown as SupabaseClient).from('secret_santa_participants').select('assigned_to_user_id').eq('id', myParticipantRow.id).single()
+    : { data: null }
+  const myAssignment: string | null = mine?.assigned_to_user_id ?? null
   const assignedRecipient = myAssignment ? recipients?.find(r => r.user_id === myAssignment) : null
   const days = daysUntilEvent(group.event_date ?? '')
 
@@ -93,7 +99,7 @@ export default async function SecretSantaGroupPage({ params }: { params: Promise
                       </div>
                       <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{p.name}</span>
                     </div>
-                    {group.is_drawn && isMe && p.assigned_to_user_id && (
+                    {group.is_drawn && isMe && myAssignment && (
                       <span className="badge-gold">🎁 Assigned</span>
                     )}
                   </div>
@@ -107,7 +113,7 @@ export default async function SecretSantaGroupPage({ params }: { params: Promise
             <SantaQA
               groupId={group.id}
               userId={user!.id}
-              assignedToUserId={myAssignment ?? null}
+              assignedToUserId={myAssignment}
               assignedName={assignedRecipient?.name || 'Your Match'}
             />
           )}

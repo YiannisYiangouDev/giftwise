@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 
 const FLARESOLVERR_URL = process.env.FLARESOLVERR_URL || 'http://localhost:8191'
 
 export async function GET(request: Request) {
+  const { data: { user } } = await (await createClient()).auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const { searchParams } = new URL(request.url)
   const rawQuery = searchParams.get('q') || ''
   const query = rawQuery.trim()

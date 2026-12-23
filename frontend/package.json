@@ -19,7 +19,7 @@
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.475.0",
-    "next": "^16.2.10",
+    "next": "^16.5.3",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "recharts": "^2.15.0",
@@ -27,7 +27,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "^16.2.10",
+    "@next/eslint-plugin-next": "^16.5.3",
     "@types/adm-zip": "^0.5.8",
     "@types/node": "^20",
     "@types/react": "^19.2.17",

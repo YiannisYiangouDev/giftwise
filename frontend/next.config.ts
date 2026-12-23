@@ -50,11 +50,9 @@ const nextConfig: NextConfig = {
     ]
   },
   output: 'standalone',
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "**" },
-    ],
-  },
+  // Pictures load straight from their own site. This also switches off /_next/image,
+  // which otherwise fetches and decodes any image for anyone, without a login.
+  images: { unoptimized: true },
 }
 
 export default nextConfig
