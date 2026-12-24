@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 
 import LanguageSwitcher from '@/components/LanguageSwitcher'
+import { ASK_PUSH_EVENT } from '@/components/PushNotificationPrompt'
 
 interface TopBarProps {
   onToggleSidebar: () => void
@@ -87,7 +88,8 @@ export default function TopBar({ onToggleSidebar }: TopBarProps) {
           {dark ? <Sun size={16} /> : <Moon size={16} />}
         </button>
 
-        <button 
+        <button
+          onClick={() => window.dispatchEvent(new Event(ASK_PUSH_EVENT))}
           aria-label="Notifications"
           className="p-2.5 rounded-xl hover:bg-gray-100/80 dark:hover:bg-gray-800/40 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 relative transition-all duration-300">
           <Bell size={16} />

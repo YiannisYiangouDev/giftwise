@@ -57,6 +57,11 @@ export async function disablePush(remember: boolean): Promise<void> {
   await sub.unsubscribe()
 }
 
+/** The person switched notifications off here on purpose, so don't keep asking. */
+export function pushTurnedOff(): boolean {
+  return !!localStorage.getItem(OFF_KEY)
+}
+
 export function pushIsOn(): boolean {
   return pushSupported() && Notification.permission === 'granted' && !localStorage.getItem(OFF_KEY)
 }

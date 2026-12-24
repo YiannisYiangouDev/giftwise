@@ -4,8 +4,11 @@ import { usePathname } from 'next/navigation'
 import { Bell, X, Check, Sparkles } from 'lucide-react'
 import { useToast } from '@/components/Toast'
 import { useLanguage } from '@/context/LanguageContext'
-import { enablePush, pushSupported, refreshPush } from '@/lib/push-client'
+import { enablePush, pushIsOn, pushSupported, pushTurnedOff, refreshPush } from '@/lib/push-client'
 import { reportError } from '@/lib/report-error'
+
+/** Sent by the bell in the top bar. */
+export const ASK_PUSH_EVENT = 'giftwise:ask-push'
 
 export default function PushNotificationPrompt() {
   const { t } = useLanguage()
@@ -25,12 +28,24 @@ export default function PushNotificationPrompt() {
       return
     }
 
-    const dismissedAt = localStorage.getItem('giftwise_push_dismissed')
-    if (dismissedAt && Date.now() - parseInt(dismissedAt, 10) < 7 * 24 * 60 * 60 * 1000) return
+    // "Maybe later" lasts for this visit; the next time GiftWise is opened it asks again.
+    if (pushTurnedOff() || sessionStorage.getItem('giftwise_push_dismissed')) return
 
     const timer = setTimeout(() => setShowPrompt(true), 3500)
     return () => clearTimeout(timer)
   }, [members])
+
+  useEffect(() => {
+    if (!members) return
+    const onAsk = () => {
+      if (!pushSupported()) toast(t('push_unsupported'), 'error')
+      else if (Notification.permission === 'denied') toast(t('push_denied'), 'error')
+      else if (pushIsOn()) toast(t('push_on'), 'success')
+      else setShowPrompt(true)
+    }
+    window.addEventListener(ASK_PUSH_EVENT, onAsk)
+    return () => window.removeEventListener(ASK_PUSH_EVENT, onAsk)
+  }, [members, t, toast])
 
   const handleSubscribe = async () => {
     setLoading(true)
@@ -38,6 +53,8 @@ export default function PushNotificationPrompt() {
       if (await enablePush() === 'on') {
         setSubscribedSuccess(true)
         setTimeout(() => setSubscribedSuccess(false), 4000)
+      } else if (Notification.permission === 'denied') {
+        toast(t('push_denied'), 'error')
       }
     } catch (err) {
       reportError(err)
@@ -50,7 +67,7 @@ export default function PushNotificationPrompt() {
 
   const handleDismiss = () => {
     setShowPrompt(false)
-    localStorage.setItem('giftwise_push_dismissed', Date.now().toString())
+    sessionStorage.setItem('giftwise_push_dismissed', '1')
   }
 
   return (
