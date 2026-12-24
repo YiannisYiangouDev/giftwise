@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     .select('*')
     .single()
   if (error) return NextResponse.json({ error: 'Update failed' }, { status: 500 })
-  return NextResponse.json({ item: toPublic(data as XmasItem, user.id) })
+  return NextResponse.json({ item: toPublic(data as XmasItem) })
 }
 
 /** Delete your own gift; admins can delete anyone's. */
