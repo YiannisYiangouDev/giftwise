@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
-import { Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, Smartphone } from 'lucide-react'
+import Link from 'next/link'
+import { Lightbulb, Plus, ExternalLink, Trash2, Pencil, Check, X, TreePine, Lock, Wand2, Smartphone } from 'lucide-react'
 import { clsx } from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/context/LanguageContext'
@@ -109,6 +110,16 @@ export default function Christmas2026Page() {
   }
 
   useEffect(() => { if (me && !me.mustChange) load() }, [me, load])
+
+  // "Add to my wishes" in the gift guide: start the form with that idea.
+  useEffect(() => {
+    if (!me || me.mustChange) return
+    const wish = new URLSearchParams(window.location.search).get('wish')?.trim().slice(0, 200)
+    if (!wish) return
+    setForm(f => ({ ...f, product_name: wish }))
+    window.history.replaceState(null, '', '/christmas-2026')
+    formRef.current?.scrollIntoView({ block: 'center' })
+  }, [me])
 
   const groups = useMemo(() => {
     const m = new Map<string, { id: string; name: string; gifts: XmasItem[] }>()
@@ -262,6 +273,10 @@ export default function Christmas2026Page() {
           <h1 className="text-2xl sm:text-3xl font-normal tracking-wide text-gray-900 dark:text-white serif-heading">{t('xmas_title')}</h1>
         </div>
         <p className="text-gray-400 dark:text-gray-500 text-sm">{t('xmas_subtitle')}</p>
+        <Link href="/christmas-2026/guide"
+          className="inline-flex items-center gap-1.5 py-2.5 mr-5 text-xs font-semibold text-brand-600 dark:text-brand-400">
+          <Lightbulb size={14} /> {t('guide_title')}
+        </Link>
         {canInstall && (
           <button type="button" onClick={() => window.dispatchEvent(new Event(SHOW_INSTALL_EVENT))}
             className="inline-flex items-center gap-1.5 py-2.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
